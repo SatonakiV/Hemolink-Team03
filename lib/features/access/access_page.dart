@@ -113,6 +113,7 @@ class _AccessPageState extends State<AccessPage> {
       'donors' => DonantesPage(sesion: _session, repositorio: _donantes),
       'donations' => DonacionesPage(sesion: _session),
       'inventory' => InventarioPage(sesion: _session),
+      'requests' => SolicitudesPage(sesion: _session),
       _ => null,
     };
 
