@@ -21,6 +21,7 @@ const moduleNames = {
 
 class AccessPage extends StatefulWidget {
   const AccessPage({super.key, this.session, this.donantes});
+
   final AuthSession? session;
   final DonanteRepository? donantes;
 
@@ -31,16 +32,21 @@ class AccessPage extends StatefulWidget {
 class _AccessPageState extends State<AccessPage> {
   late final _session = widget.session ?? AuthSession();
   late final _donorClient = http.Client();
+
   late final _donantes =
       widget.donantes ??
       crearRepositorioDonantes(sesion: _session, cliente: _donorClient);
+
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+
   bool _busy = true;
   bool _restoreFailed = false;
+
   String? _error;
   String? _module;
+
   List<Map<String, dynamic>>? _items;
 
   @override
@@ -51,6 +57,7 @@ class _AccessPageState extends State<AccessPage> {
 
   Future<void> _restore() async {
     _restoreFailed = false;
+
     await _perform(() async {
       try {
         await _session.restore();
@@ -66,16 +73,20 @@ class _AccessPageState extends State<AccessPage> {
       _busy = true;
       _error = null;
     });
+
     try {
       await action();
     } on AuthException catch (error) {
       _error = error.message;
     } catch (_) {
-      _error = 'No se pudo recuperar o guardar la sesión. Vuelve a intentar.';
+      _error =
+          'No se pudo recuperar o guardar la sesión. '
+          'Vuelve a intentar.';
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
+
           if (_session.currentUser == null) {
             _module = null;
             _items = null;
@@ -86,9 +97,13 @@ class _AccessPageState extends State<AccessPage> {
   }
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
     await _perform(() async {
       await _session.login(_email.text, _password.text);
+
       _password.clear();
     });
   }
@@ -101,12 +116,18 @@ class _AccessPageState extends State<AccessPage> {
       'requests' => SolicitudesPage(sesion: _session),
       _ => null,
     };
+
     if (page != null) {
       await Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => page));
-      if (mounted && _session.currentUser == null) setState(() {});
+
+      if (mounted && _session.currentUser == null) {
+        setState(() {});
+      }
+
       return;
     }
+
     await _perform(() async {
       _module = module;
       _items = null;
@@ -114,9 +135,29 @@ class _AccessPageState extends State<AccessPage> {
     });
   }
 
+  /// Abre la pantalla de atención parcial.
+  ///
+  /// Inventario puede aceptar o rechazar propuestas.
+  /// Hospital puede consultar saldos y avisos.
+  Future<void> _abrirSolicitudes() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SolicitudesPage(sesion: _session),
+      ),
+    );
+
+    if (mounted && _session.currentUser == null) {
+      setState(() {});
+    }
+  }
+
   String _descripcionRegistro(Map<String, dynamic> item) {
     final label = item['label'];
-    if (label is String && label.trim().isNotEmpty) return label;
+
+    if (label is String && label.trim().isNotEmpty) {
+      return label;
+    }
+
     if (_module == 'evaluations') {
       final resultado = switch (item['resultado']) {
         'apto' => 'Apto',
@@ -124,17 +165,25 @@ class _AccessPageState extends State<AccessPage> {
         'rechazado' => 'Rechazado permanentemente',
         _ => 'Evaluación',
       };
+
       final donante = item['donanteId'];
       final fecha = item['fechaEvaluacion'];
+
       return [
         resultado,
         if (donante is String && donante.isNotEmpty) 'Donante $donante',
         if (fecha is String && fecha.isNotEmpty) fecha,
       ].join(' · ');
     }
+
     final nombre = item['nombre'];
-    if (nombre is String && nombre.trim().isNotEmpty) return nombre;
+
+    if (nombre is String && nombre.trim().isNotEmpty) {
+      return nombre;
+    }
+
     final id = item['id'];
+
     return id is String ? 'Registro $id' : 'Registro sin descripción.';
   }
 
@@ -142,8 +191,15 @@ class _AccessPageState extends State<AccessPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
-    if (widget.donantes == null) _donorClient.close();
-    if (widget.session == null) _session.dispose();
+
+    if (widget.donantes == null) {
+      _donorClient.close();
+    }
+
+    if (widget.session == null) {
+      _session.dispose();
+    }
+
     super.dispose();
   }
 
@@ -151,6 +207,7 @@ class _AccessPageState extends State<AccessPage> {
   Widget build(BuildContext context) {
     final user = _session.currentUser;
     final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -199,10 +256,12 @@ class _AccessPageState extends State<AccessPage> {
                             ),
                           ),
                           const SizedBox(height: 16),
+
                           if (_busy) ...[
                             const LinearProgressIndicator(),
                             const SizedBox(height: 16),
                           ],
+
                           if (_error != null) ...[
                             Semantics(
                               liveRegion: true,
@@ -213,6 +272,7 @@ class _AccessPageState extends State<AccessPage> {
                             ),
                             const SizedBox(height: 16),
                           ],
+
                           if (_restoreFailed)
                             OutlinedButton(
                               onPressed: _busy ? null : _restore,
@@ -254,7 +314,9 @@ class _AccessPageState extends State<AccessPage> {
                                       AutofillHints.password,
                                     ],
                                     onFieldSubmitted: (_) {
-                                      if (!_busy) _login();
+                                      if (!_busy) {
+                                        _login();
+                                      }
                                     },
                                     validator: (value) =>
                                         value == null || value.isEmpty
@@ -282,11 +344,15 @@ class _AccessPageState extends State<AccessPage> {
                               ),
                             ),
                             const SizedBox(height: 8),
+
                             Text(user.id),
+
                             Text(
                               '${user.role == UserRole.hospital ? 'Hospital' : 'Sede'}: ${user.hospitalId ?? user.siteId}',
                             ),
                             const SizedBox(height: 24),
+
+                            // Módulos del usuario según su rol.
                             for (final module in AccessPolicy.modulesFor(user))
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
@@ -297,16 +363,37 @@ class _AccessPageState extends State<AccessPage> {
                                   child: Text(moduleNames[module]!),
                                 ),
                               ),
+
+                            // HU09 / T09.3:
+                            // Acceso a atención parcial y avisos.
+                            if (user.role == UserRole.inventory ||
+                                user.role == UserRole.hospital)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: OutlinedButton.icon(
+                                  onPressed: _busy ? null : _abrirSolicitudes,
+                                  icon: const Icon(Icons.assignment_outlined),
+                                  label: Text(
+                                    user.role == UserRole.inventory
+                                        ? 'Atenciones parciales'
+                                        : 'Saldos y avisos',
+                                  ),
+                                ),
+                              ),
+
                             if (_module != null) ...[
                               const Divider(height: 32),
+
                               Text(
                                 moduleNames[_module]!,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+
                               if (_items != null && _items!.isEmpty)
                                 const Text('Sin registros.'),
+
                               if (_items != null)
                                 for (final item in _items!)
                                   Padding(
@@ -316,7 +403,9 @@ class _AccessPageState extends State<AccessPage> {
                                     child: Text(_descripcionRegistro(item)),
                                   ),
                             ],
+
                             const SizedBox(height: 24),
+
                             FilledButton(
                               onPressed: _busy
                                   ? null
