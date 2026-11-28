@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/access/auth_session.dart';
+import '../data/descarte_repository.dart';
 import '../data/stock_inventario.dart';
+import 'descarte_panel.dart';
+import 'reserva_fefo_panel.dart';
 
 class InventarioPage extends StatefulWidget {
   const InventarioPage({super.key, required this.sesion});
@@ -18,6 +21,7 @@ class _InventarioPageState extends State<InventarioPage> {
   String _grupoAbo = '';
   String _factorRh = '';
   late Future<StockInventario> _consulta;
+  late final _descartes = ApiDescarteRepository(widget.sesion);
 
   @override
   void initState() {
@@ -208,6 +212,18 @@ class _InventarioPageState extends State<InventarioPage> {
                           _filtros(habilitado: listo && sesionActiva),
                           const SizedBox(height: 20),
                           _resumen(context, estado),
+                          if (sesionActiva) ...[
+                            const SizedBox(height: 12),
+                            ReservaFefoPanel(
+                              sesion: widget.sesion,
+                              alCambiarStock: _actualizar,
+                            ),
+                            const SizedBox(height: 12),
+                            DescartePanel(
+                              repositorio: _descartes,
+                              alDescartar: _actualizar,
+                            ),
+                          ],
                         ],
                       ),
                     ),
