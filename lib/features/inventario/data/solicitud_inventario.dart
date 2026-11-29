@@ -1,15 +1,4 @@
-class AvisoSolicitud {
-  AvisoSolicitud.fromJson(Map<String, dynamic> json)
-    : pedidoId = json['pedidoId'] as String,
-      cantidadFaltante = json['cantidadFaltante'] as int,
-      decision = json['decision'] as String,
-      fechaRegistro = DateTime.tryParse(json['fechaRegistro'] as String? ?? '');
-
-  final String pedidoId;
-  final int cantidadFaltante;
-  final String decision;
-  final DateTime? fechaRegistro;
-}
+import '../../solicitudes/domain/solicitud.dart' show AvisoSolicitud;
 
 class SolicitudInventario {
   SolicitudInventario.fromJson(Map<String, dynamic> json)

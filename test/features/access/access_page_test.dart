@@ -153,6 +153,8 @@ void main() {
             ? findsOneWidget
             : findsNothing,
       );
+      expect(find.text('Atenciones parciales'), findsNothing);
+      expect(find.text('Saldos y avisos'), findsNothing);
       await tester.tap(find.widgetWithText(OutlinedButton, module));
       await tester.pumpAndSettle();
       if (role == 'nursing') {

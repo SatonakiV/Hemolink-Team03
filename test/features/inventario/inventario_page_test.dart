@@ -119,6 +119,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('rechaza un total de stock que contradice la lista', (
+    tester,
+  ) async {
+    await _abrirInventario(
+      tester,
+      (_) async => jsonResponse({'items': [], 'total': 1}),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 unidad disponible'), findsNothing);
+    expect(
+      find.text('No se pudo consultar el stock. Vuelve a intentar.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('distingue carga, vacío y error y permite reintentar a 320 px', (
     tester,
   ) async {

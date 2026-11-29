@@ -5,6 +5,7 @@ import '../../../core/access/auth_session.dart';
 import '../data/api_solicitud_repository.dart';
 import '../data/solicitud_repository.dart';
 import '../domain/solicitud.dart';
+import 'atencion_parcial_panel.dart';
 
 typedef SolicitudAccionesBuilder = List<Widget> Function(
   BuildContext context,
@@ -69,6 +70,8 @@ class SolicitudFichaPage extends StatefulWidget {
 
 class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
   Future<Solicitud?>? _ficha;
+  Solicitud? _fichaActualizada;
+  bool _confirmandoAtencion = false;
 
   bool get _autorizado =>
       AccessPolicy.canViewRequests(widget.sesion.currentUser);
@@ -88,6 +91,8 @@ class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
     super.didUpdateWidget(oldWidget);
     if (widget.solicitudId != oldWidget.solicitudId ||
         widget.solicitudInicial != oldWidget.solicitudInicial) {
+      _fichaActualizada = null;
+      _confirmandoAtencion = false;
       if (_autorizado && widget.solicitudInicial != null) {
         _ficha = Future.value(widget.solicitudInicial);
       } else {
@@ -97,7 +102,9 @@ class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
   }
 
   void _cargar() {
+    if (_confirmandoAtencion) return;
     setState(() {
+      _fichaActualizada = null;
       _ficha = _autorizado
           ? widget.repositorio.buscarPorId(widget.solicitudId)
           : null;
@@ -114,7 +121,7 @@ class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
           if (_autorizado)
             IconButton(
               tooltip: 'Actualizar ficha',
-              onPressed: _cargar,
+              onPressed: _confirmandoAtencion ? null : _cargar,
               icon: const Icon(Icons.refresh),
             ),
         ],
@@ -162,7 +169,7 @@ class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
                   );
                 }
 
-                final ficha = estado.data;
+                final ficha = _fichaActualizada ?? estado.data;
                 if (ficha == null) {
                   return const _ContenidoFicha(
                     children: [Text('Solicitud no encontrada.')],
@@ -176,6 +183,23 @@ class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
                     _SeccionContadores(ficha: ficha),
                     const SizedBox(height: 16),
                     _SeccionDatosGenerales(ficha: ficha),
+                    if (AccessPolicy.canManagePartialFulfillment(
+                      widget.sesion.currentUser,
+                    )) ...[
+                      const SizedBox(height: 16),
+                      AtencionParcialPanel(
+                        key: ValueKey(ficha.id),
+                        sesion: widget.sesion,
+                        solicitud: ficha,
+                        repositorio: widget.repositorio,
+                        alActualizarFicha: (actualizada) {
+                          setState(() => _fichaActualizada = actualizada);
+                        },
+                        alCambiarConfirmacion: (enCurso) {
+                          setState(() => _confirmandoAtencion = enCurso);
+                        },
+                      ),
+                    ],
                     if (widget.accionesBuilder != null) ...[
                       const SizedBox(height: 16),
                       ...widget.accionesBuilder!(context, ficha, _cargar),
