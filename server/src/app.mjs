@@ -9,7 +9,7 @@ import { DonanteError, normalizarRut, rutValido, validarDonante } from './donors
 import { DonacionError, validarDonacion, registrarDonacion, detalleDonacion, confirmacionPrevia} from './donations.mjs';
 import { donacionDeSede, registrarMuestra } from './samples.mjs';
 import {DescarteError, validarMotivo, buscarUnidadPorCodigo, descartarUnidad} from './discards.mjs';
-import { SolicitudError, validarSolicitud, ordenarBandeja, crearSolicitud, obtenerFichaSolicitud } from './requests.mjs';
+import { SolicitudError, validarSolicitud, confirmarSolicitud, listarSolicitudes, obtenerFichaSolicitud } from './requests.mjs';
 import { AtencionParcialError } from './partial-fulfillment.mjs';
 import { atenderPedidoParcial } from './partial-fulfillment-integration.mjs';
 import { consultarReservaCompleta, confirmarReservaCompleta } from './reservations.mjs';
@@ -583,29 +583,22 @@ export function createApplication({
             throw new ApiError(403, 'Solo el hospital puede ingresar solicitudes.');
           }
           const datos = validarSolicitud(await readBody(request));
-          let item;
+          let resultado;
           store.update(db => {
-            item = crearSolicitud(db, user, datos, {
+            resultado = confirmarSolicitud(db, user, datos, {
               id: randomUUID(),
               ahora: new Date(clock()).toISOString(),
               fecha: fechaLocal(clock),
             });
           });
-          send(201, { item });
+          send(resultado.existente ? 200 : 201, { item: resultado.item });
           return;
         }
 
         if (request.method === 'GET') {
           if (path === '/api/requests') {
-            const db = user.role === 'hospital'
-              ? store.read({ records: { module: 'requests', scopeId: user.hospitalId } })
-              : store.read({ records: { module: 'requests' } });
-
-            let items = db.records.filter(r =>
-              r.module === 'requests' &&
-              (user.role === 'inventory' || r.scopeId === user.hospitalId)
-            );
-            items = ordenarBandeja(items);
+            const db = store.read({ records: {} });
+            const items = listarSolicitudes(db, user, fechaLocal(clock));
             send(200, { items });
             return;
           }

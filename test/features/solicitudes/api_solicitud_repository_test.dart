@@ -110,6 +110,28 @@ void main() {
     expect(creada.cantidadSolicitada, 3);
   });
 
+  test('crear envía la clave y acepta la confirmación previa del servidor', () async {
+    const clave = 'confirmacion-solicitud-1';
+    final repo = ApiSolicitudRepository(
+      obtenerToken: () async => 'token-hospital',
+      cliente: MockClient((request) async {
+        expect(jsonDecode(request.body)['claveConfirmacion'], clave);
+        return _json({'item': _solicitudJson(id: 'sol-2', numero: 2)}, 200);
+      }),
+    );
+
+    final creada = await repo.crear(
+      const DatosSolicitud(
+        grupoAbo: 'O',
+        factorRh: 'positivo',
+        cantidad: 4,
+        prioridad: 'urgente',
+        claveConfirmacion: clave,
+      ),
+    );
+    expect(creada.numero, 2);
+  });
+
   test('crear propaga errores de campo del servidor', () async {
     final repo = ApiSolicitudRepository(
       obtenerToken: () async => 'token-hospital',

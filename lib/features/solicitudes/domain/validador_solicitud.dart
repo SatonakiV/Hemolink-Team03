@@ -89,6 +89,7 @@ class ValidadorSolicitud {
       factorRh: rh,
       cantidad: cantidad,
       prioridad: prioridad,
+      claveConfirmacion: datos.claveConfirmacion,
     );
   }
 }

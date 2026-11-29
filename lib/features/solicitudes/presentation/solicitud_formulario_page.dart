@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/access/access_policy.dart';
 import '../../../core/access/auth_session.dart';
+import '../../../core/clave_confirmacion.dart';
 import '../data/api_solicitud_repository.dart';
 import '../data/solicitud_repository.dart';
 import '../domain/solicitud.dart';
@@ -25,6 +26,7 @@ class SolicitudFormularioPage extends StatefulWidget {
 class _SolicitudFormularioPageState extends State<SolicitudFormularioPage> {
   final _cantidad = TextEditingController();
   final _errores = <String, String>{};
+  final _clavesPorEntrada = <(String?, String?, int?, String?), String>{};
   String? _grupoAbo;
   String? _factorRh;
   String? _prioridad;
@@ -65,7 +67,19 @@ class _SolicitudFormularioPageState extends State<SolicitudFormularioPage> {
 
     setState(() => _guardando = true);
     try {
-      final creada = await widget.repositorio.crear(datos);
+      final clave = _clavesPorEntrada.putIfAbsent(
+        (datos.grupoAbo, datos.factorRh, datos.cantidad, datos.prioridad),
+        generarClaveConfirmacion,
+      );
+      final creada = await widget.repositorio.crear(
+        DatosSolicitud(
+          grupoAbo: datos.grupoAbo,
+          factorRh: datos.factorRh,
+          cantidad: datos.cantidad,
+          prioridad: datos.prioridad,
+          claveConfirmacion: clave,
+        ),
+      );
       if (!mounted || !_autorizado) return;
       setState(() => _guardando = false);
       Navigator.of(context).pop(creada);
