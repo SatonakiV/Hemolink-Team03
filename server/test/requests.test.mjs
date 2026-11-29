@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createApplication } from '../src/app.mjs';
 import { passwordHash } from '../src/auth.mjs';
 import { sumarDias } from '../src/dates.mjs';
+import { listarSolicitudes, obtenerFichaSolicitud } from '../src/requests.mjs';
 
 const password = 'DemoHemoLink2026!';
 
@@ -210,6 +211,46 @@ test('tras vencer una reserva la bandeja y la ficha muestran el mismo saldo vige
     assert.deepEqual(reservas, []);
   }
   assert.equal(f.store.read().records.find(item => item.id === pedido.id).cantidadReservada, 1);
+});
+
+test('reservas con vencimiento inválido no alteran saldos ni aparecen en la ficha', () => {
+  const pedido = {
+    id: 'pedido-invalido',
+    module: 'requests',
+    scopeId: 'hospital-demo',
+    hospitalId: 'hospital-demo',
+    numero: 1,
+    grupoAbo: 'O',
+    factorRh: 'positivo',
+    prioridad: 'normal',
+    cantidadSolicitada: 2,
+    cantidadDespachada: 0,
+    cantidadReservada: 1,
+    pendienteAsignar: 1,
+    pendienteEntregar: 2,
+    estado: 'parcial',
+    fechaRegistro: '2026-11-21T10:00:00.000Z',
+  };
+  const db = { records: [pedido, {
+    id: 'unidad-fecha-invalida',
+    module: 'inventory',
+    scopeId: 'sede-central',
+    codigo: 'U-FECHA-INVALIDA',
+    grupoAbo: 'O',
+    factorRh: 'positivo',
+    estado: 'reservada',
+    pedidoId: pedido.id,
+    fechaVencimiento: '2026-02-30',
+  }] };
+  const user = { role: 'hospital', hospitalId: 'hospital-demo' };
+
+  const [itemBandeja] = listarSolicitudes(db, user, '2026-11-21');
+  const ficha = obtenerFichaSolicitud(db, user, pedido.id, { hoy: '2026-11-21' });
+  assert.equal(itemBandeja.cantidadReservada, 0);
+  assert.equal(itemBandeja.pendienteAsignar, 2);
+  assert.equal(ficha.cantidadReservada, 0);
+  assert.equal(ficha.pendienteAsignar, 2);
+  assert.deepEqual(ficha.reservas, []);
 });
 
 test('UT06.1-B: cantidad 0, negativa, decimal, ABO/Rh o prioridad inválidos rechazan el alta', async t => {

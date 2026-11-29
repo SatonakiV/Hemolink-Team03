@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { GRUPOS_ABO, FACTORES_RH } from './blood-groups.mjs';
+import { fechaValida } from './dates.mjs';
 import {
   calcularSaldosPedido, calcularSaldosPedidoConReservas, obtenerReservasPedido, obtenerReservasPorPedido,
 } from './order-balances.mjs';
@@ -131,13 +132,17 @@ export function crearSolicitud(db, user, datosValidados, { id, ahora, fecha } = 
   return item;
 }
 
+function reservasConVencimientoValido(reservas) {
+  return reservas.filter(reserva => fechaValida(reserva.fechaVencimiento));
+}
+
 function saldosParaConsulta(pedido, reservas, hoy) {
   if (hoy && typeof pedido.cantidadSolicitada === 'number') {
     try {
       return calcularSaldosPedidoConReservas({
         cantidadSolicitada: pedido.cantidadSolicitada,
         cantidadDespachada: pedido.cantidadDespachada ?? 0,
-        reservas,
+        reservas: reservasConVencimientoValido(reservas),
         hoy,
       });
     } catch {
@@ -179,7 +184,7 @@ export function obtenerFichaSolicitud(db, user, id, { hoy } = {}) {
     throw new SolicitudError(403, 'Tu perfil no puede consultar solicitudes.');
   }
 
-  const reservas = obtenerReservasPedido(db, pedido);
+  const reservas = reservasConVencimientoValido(obtenerReservasPedido(db, pedido));
 
   const avisos = db.records.filter(r =>
     (r.module === 'notices' || r.module === 'avisos') &&
