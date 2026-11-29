@@ -47,21 +47,14 @@ class StockInventario {
       queryParameters: filtros.isEmpty ? null : filtros,
     );
 
-    final itemsJson = datos['items'];
-
-    if (itemsJson is! List) {
-      throw const FormatException('Respuesta de stock inválida');
+    if (datos
+        case {'items': final List<dynamic> items, 'total': final int total}
+        when total == items.length) {
+      return StockInventario._(
+        items.cast<Map<String, dynamic>>().map(UnidadStock.fromJson).toList(),
+        total,
+      );
     }
-
-    final unidades = itemsJson
-        .cast<Map<String, dynamic>>()
-        .map(UnidadStock.fromJson)
-        .toList();
-
-    final total = datos['total'] is int
-        ? datos['total'] as int
-        : unidades.length;
-
-    return StockInventario._(unidades, total);
+    throw const FormatException('Respuesta de stock inválida');
   }
 }

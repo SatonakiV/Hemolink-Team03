@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { GRUPOS_ABO, FACTORES_RH } from './blood-groups.mjs';
-import { calcularSaldosPedido, calcularSaldosPedidoActuales } from './order-balances.mjs';
+import { fechaValida } from './dates.mjs';
+import {
+  calcularSaldosPedido, calcularSaldosPedidoConReservas, obtenerReservasPedido, obtenerReservasPorPedido,
+} from './order-balances.mjs';
+
+const CLAVE_CONFIRMACION = /^[A-Za-z0-9_-]{16,64}$/;
 
 export class SolicitudError extends Error {
   constructor(status, message, errors) {
@@ -38,6 +43,12 @@ export function validarSolicitud(datos) {
     errors.prioridad = 'La prioridad debe ser urgente o normal.';
   }
 
+  const { claveConfirmacion } = datos;
+  if (claveConfirmacion !== undefined &&
+      (typeof claveConfirmacion !== 'string' || !CLAVE_CONFIRMACION.test(claveConfirmacion))) {
+    errors.claveConfirmacion = 'La clave de confirmación no es válida.';
+  }
+
   if (Object.keys(errors).length > 0) {
     throw new SolicitudError(400, 'Revisa los datos de la solicitud.', errors);
   }
@@ -47,6 +58,7 @@ export function validarSolicitud(datos) {
     factorRh,
     cantidadSolicitada: rawCantidad,
     prioridad,
+    ...(claveConfirmacion !== undefined ? { claveConfirmacion } : {}),
   };
 }
 
@@ -65,6 +77,26 @@ export function compararSolicitudes(a, b) {
 
 export function ordenarBandeja(solicitudes) {
   return [...solicitudes].sort(compararSolicitudes);
+}
+
+function solicitudPublica(pedido) {
+  const { claveConfirmacion, ...item } = pedido;
+  return item;
+}
+
+export function confirmarSolicitud(db, user, datos, opciones) {
+  const previa = datos.claveConfirmacion && db.records.find(r =>
+    r.module === 'requests' && r.scopeId === user.hospitalId && r.claveConfirmacion === datos.claveConfirmacion);
+  if (previa) {
+    if (previa.grupoAbo !== datos.grupoAbo || previa.factorRh !== datos.factorRh ||
+        previa.cantidadSolicitada !== datos.cantidadSolicitada || previa.prioridad !== datos.prioridad) {
+      throw new SolicitudError(409, 'La clave de confirmación ya se usó con otros datos.');
+    }
+    return { item: solicitudPublica(previa), existente: true };
+  }
+
+  const creada = crearSolicitud(db, user, datos, opciones);
+  return { item: solicitudPublica(creada), existente: false };
 }
 
 export function crearSolicitud(db, user, datosValidados, { id, ahora, fecha } = {}) {
@@ -91,12 +123,51 @@ export function crearSolicitud(db, user, datosValidados, { id, ahora, fecha } = 
     prioridad: datosValidados.prioridad,
     fecha: fecha || ahora?.slice(0, 10),
     fechaRegistro: ahora || new Date().toISOString(),
+    ...(datosValidados.claveConfirmacion ? { claveConfirmacion: datosValidados.claveConfirmacion } : {}),
     ...saldos,
     label: `Solicitud #${numero} · ${datosValidados.grupoAbo}${datosValidados.factorRh === 'positivo' ? '+' : '-'} (${datosValidados.prioridad})`,
   };
 
   db.records.push(item);
   return item;
+}
+
+function reservasConVencimientoValido(reservas) {
+  return reservas.filter(reserva => fechaValida(reserva.fechaVencimiento));
+}
+
+function saldosParaConsulta(pedido, reservas, hoy) {
+  if (hoy && typeof pedido.cantidadSolicitada === 'number') {
+    try {
+      return calcularSaldosPedidoConReservas({
+        cantidadSolicitada: pedido.cantidadSolicitada,
+        cantidadDespachada: pedido.cantidadDespachada ?? 0,
+        reservas: reservasConVencimientoValido(reservas),
+        hoy,
+      });
+    } catch {
+      // Conservar los saldos guardados si los datos históricos no permiten recalcular.
+    }
+  }
+  return {
+    cantidadSolicitada: pedido.cantidadSolicitada,
+    cantidadDespachada: pedido.cantidadDespachada ?? 0,
+    cantidadReservada: pedido.cantidadReservada ?? 0,
+    pendienteAsignar: pedido.pendienteAsignar ?? pedido.cantidadSolicitada,
+    pendienteEntregar: pedido.pendienteEntregar ?? pedido.cantidadSolicitada,
+    estado: pedido.estado ?? 'pendiente',
+  };
+}
+
+export function listarSolicitudes(db, user, hoy) {
+  const pedidos = db.records.filter(r =>
+    r.module === 'requests' && (user.role === 'inventory' || r.scopeId === user.hospitalId));
+  if (pedidos.length === 0) return [];
+  const reservas = obtenerReservasPorPedido(db, pedidos);
+  return ordenarBandeja(pedidos).map(pedido => ({
+    ...solicitudPublica(pedido),
+    ...saldosParaConsulta(pedido, reservas.get(pedido.id), hoy),
+  }));
 }
 
 export function obtenerFichaSolicitud(db, user, id, { hoy } = {}) {
@@ -113,10 +184,7 @@ export function obtenerFichaSolicitud(db, user, id, { hoy } = {}) {
     throw new SolicitudError(403, 'Tu perfil no puede consultar solicitudes.');
   }
 
-  const reservas = db.records.filter(r =>
-    (r.module === 'reservations' || (r.module === 'inventory' && r.estado === 'reservada')) &&
-    r.pedidoId === id,
-  );
+  const reservas = reservasConVencimientoValido(obtenerReservasPedido(db, pedido));
 
   const avisos = db.records.filter(r =>
     (r.module === 'notices' || r.module === 'avisos') &&
@@ -128,27 +196,10 @@ export function obtenerFichaSolicitud(db, user, id, { hoy } = {}) {
     r.pedidoId === id,
   );
 
-  let saldos = {
-    cantidadSolicitada: pedido.cantidadSolicitada,
-    cantidadDespachada: pedido.cantidadDespachada ?? 0,
-    cantidadReservada: pedido.cantidadReservada ?? 0,
-    pendienteAsignar: pedido.pendienteAsignar ?? pedido.cantidadSolicitada,
-    pendienteEntregar: pedido.pendienteEntregar ?? pedido.cantidadSolicitada,
-    estado: pedido.estado ?? 'pendiente',
-  };
-
-  if (hoy && typeof pedido.cantidadSolicitada === 'number') {
-    try {
-      saldos = calcularSaldosPedidoActuales(db, pedido, hoy);
-    } catch {
-      // Usar saldos actuales si no se pueden recalcular
-    }
-  }
-
   return {
-    ...pedido,
-    ...saldos,
-    reservas,
+    ...solicitudPublica(pedido),
+    ...saldosParaConsulta(pedido, reservas, hoy),
+    reservas: hoy ? reservas.filter(reserva => hoy < reserva.fechaVencimiento) : reservas,
     avisos,
     despachos,
   };

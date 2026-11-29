@@ -1,13 +1,7 @@
-import 'dart:convert';
-import 'dart:math';
+export '../../../core/clave_confirmacion.dart' show generarClaveConfirmacion;
 
 const vidaUtilDias=42;
 DateTime calcularVencimiento(DateTime extraccion) => DateTime.utc(extraccion.year, extraccion.month, extraccion.day).add(Duration(days: vidaUtilDias));
-String  generarClaveConfirmacion([Random? aleatorio]) {
-  final rnd= aleatorio ?? Random.secure();
-  final bytes=List<int>.generate(18, (_) => rnd.nextInt(256));
-  return base64Url.encode(bytes).replaceAll('=','');
-}
 enum EstadoUnidad { disponible, reservada, despachada, vencida }
 
 // Unidad obtenida de una donación. Conserva el grupo ABO/Rh de ORIGEN: es una

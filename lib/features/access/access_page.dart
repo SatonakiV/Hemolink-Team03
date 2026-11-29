@@ -135,22 +135,6 @@ class _AccessPageState extends State<AccessPage> {
     });
   }
 
-  /// Abre la pantalla de atención parcial.
-  ///
-  /// Inventario puede aceptar o rechazar propuestas.
-  /// Hospital puede consultar saldos y avisos.
-  Future<void> _abrirSolicitudes() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SolicitudesPage(sesion: _session),
-      ),
-    );
-
-    if (mounted && _session.currentUser == null) {
-      setState(() {});
-    }
-  }
-
   String _descripcionRegistro(Map<String, dynamic> item) {
     final label = item['label'];
 
@@ -361,23 +345,6 @@ class _AccessPageState extends State<AccessPage> {
                                       ? null
                                       : () => _abrirModulo(module),
                                   child: Text(moduleNames[module]!),
-                                ),
-                              ),
-
-                            // HU09 / T09.3:
-                            // Acceso a atención parcial y avisos.
-                            if (user.role == UserRole.inventory ||
-                                user.role == UserRole.hospital)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: OutlinedButton.icon(
-                                  onPressed: _busy ? null : _abrirSolicitudes,
-                                  icon: const Icon(Icons.assignment_outlined),
-                                  label: Text(
-                                    user.role == UserRole.inventory
-                                        ? 'Atenciones parciales'
-                                        : 'Saldos y avisos',
-                                  ),
                                 ),
                               ),
 

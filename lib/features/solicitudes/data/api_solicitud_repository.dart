@@ -96,7 +96,7 @@ class ApiSolicitudRepository implements SolicitudRepository {
     required T Function(Map<String, dynamic>) convertir,
     String metodo = 'GET',
     Map<String, dynamic>? cuerpo,
-    int estadoEsperado = 200,
+    List<int> estadosEsperados = const [200],
     T Function()? siAusente,
   }) async {
     final token = await obtenerToken();
@@ -138,7 +138,7 @@ class ApiSolicitudRepository implements SolicitudRepository {
     try {
       final datos =
           jsonDecode(utf8.decode(respuesta.bodyBytes)) as Map<String, dynamic>;
-      if (respuesta.statusCode != estadoEsperado) {
+      if (!estadosEsperados.contains(respuesta.statusCode)) {
         final errores = datos['errors'];
         throw SolicitudApiException(
           respuesta.statusCode,
@@ -183,12 +183,13 @@ class ApiSolicitudRepository implements SolicitudRepository {
     return _solicitar(
       '',
       metodo: 'POST',
-      estadoEsperado: 201,
+      estadosEsperados: const [201, 200],
       cuerpo: {
         'grupoAbo': entrada.grupoAbo,
         'factorRh': entrada.factorRh,
         'cantidad': entrada.cantidad,
         'prioridad': entrada.prioridad,
+        'claveConfirmacion': ?entrada.claveConfirmacion,
       },
       convertir: (respuesta) => _desdeJson(respuesta['item']),
     );

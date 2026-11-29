@@ -66,13 +66,14 @@ export function fechaLimiteReserva(unidad, reserva) {
   return fechaUnidad && fechaUnidad < fechaReserva ? fechaUnidad : fechaReserva;
 }
 
-export function obtenerReservasPedido(db, pedido) {
+export function obtenerReservasPorPedido(db, pedidos) {
+  const porPedido = new Map(pedidos.map(pedido => [pedido.id, new Map()]));
   const unidades = new Map();
-  const reservas = new Map();
   for (const registro of db.records) {
     if (registro.module !== 'inventory') continue;
     unidades.set(registro.id, registro);
-    if (registro.estado === 'reservada' && registro.pedidoId === pedido.id) {
+    const reservas = porPedido.get(registro.pedidoId);
+    if (registro.estado === 'reservada' && reservas) {
       reservas.set(registro.id, {
         id: registro.id,
         estado: 'reservada',
@@ -84,11 +85,12 @@ export function obtenerReservasPedido(db, pedido) {
   }
 
   for (const reserva of db.records) {
-    if (reserva.module !== 'reservations' || reserva.estado !== 'reservada' ||
-        reserva.pedidoId !== pedido.id) continue;
+    if (reserva.module !== 'reservations' || reserva.estado !== 'reservada') continue;
+    const reservas = porPedido.get(reserva.pedidoId);
+    if (!reservas) continue;
     const unidad = unidades.get(reserva.unidadId);
     if (unidad && (unidad.estado !== 'reservada' || unidad.scopeId !== reserva.scopeId ||
-        (unidad.pedidoId != null && unidad.pedidoId !== pedido.id))) continue;
+        (unidad.pedidoId != null && unidad.pedidoId !== reserva.pedidoId))) continue;
 
     const unidadId = reserva.unidadId ?? reserva.id;
     const fecha = fechaLimiteReserva(unidad, reserva);
@@ -103,7 +105,11 @@ export function obtenerReservasPedido(db, pedido) {
       });
     }
   }
-  return [...reservas.values()];
+  return new Map([...porPedido].map(([id, reservas]) => [id, [...reservas.values()]]));
+}
+
+export function obtenerReservasPedido(db, pedido) {
+  return obtenerReservasPorPedido(db, [pedido]).get(pedido.id);
 }
 
 export function calcularSaldosPedidoActuales(db, pedido, hoy) {

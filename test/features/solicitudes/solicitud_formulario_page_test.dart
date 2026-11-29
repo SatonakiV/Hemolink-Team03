@@ -154,6 +154,23 @@ void main() {
       expect(find.text('Negativo'), findsOneWidget);
       expect(find.text('Normal'), findsOneWidget);
 
+      final clave = repo.llamadasCrear.single.claveConfirmacion;
+      expect(clave, matches(RegExp(r'^[A-Za-z0-9_-]{16,64}$')));
+      await tester.ensureVisible(find.text('Guardar solicitud'));
+      await tester.tap(find.text('Guardar solicitud'));
+      await tester.pumpAndSettle();
+      expect(repo.llamadasCrear, hasLength(2));
+      expect(repo.llamadasCrear.last.claveConfirmacion, clave);
+
+      final cantidad = find.byKey(const Key('solicitud-cantidad'));
+      await tester.ensureVisible(cantidad);
+      await tester.enterText(cantidad, '4');
+      await tester.ensureVisible(find.text('Guardar solicitud'));
+      await tester.tap(find.text('Guardar solicitud'));
+      await tester.pumpAndSettle();
+      expect(repo.llamadasCrear, hasLength(3));
+      expect(repo.llamadasCrear.last.claveConfirmacion, isNot(clave));
+
       await tester.ensureVisible(find.text('Cancelar'));
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
@@ -165,7 +182,7 @@ void main() {
       await tester.ensureVisible(find.text('Cancelar'));
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
-      expect(repo.llamadasCrear, hasLength(1));
+      expect(repo.llamadasCrear, hasLength(3));
     },
   );
 

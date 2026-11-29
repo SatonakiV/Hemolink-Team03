@@ -70,6 +70,15 @@ void main() {
       expect(pedido.pendienteEntregar, 5);
     });
 
+    test('lee avisos anteriores con faltante y sin decisión', () {
+      final pedido = SolicitudInventario.fromJson(
+        _pedido(avisos: [{'id': 'aviso-anterior', 'faltante': 3}]),
+      );
+
+      expect(pedido.cantidadFaltante, 3);
+      expect(pedido.ultimoAviso!.decision, isNull);
+    });
+
     test('acepta solicitudes sin avisos registrados', () {
       final pedido = SolicitudInventario.fromJson(_pedido(avisos: []));
 

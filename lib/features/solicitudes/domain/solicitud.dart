@@ -158,10 +158,12 @@ class DatosSolicitud {
     required this.factorRh,
     required this.cantidad,
     required this.prioridad,
+    this.claveConfirmacion,
   });
 
   final String? grupoAbo;
   final String? factorRh;
   final int? cantidad;
   final String? prioridad;
+  final String? claveConfirmacion;
 }

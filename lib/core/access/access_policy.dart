@@ -13,6 +13,9 @@ abstract final class AccessPolicy {
   static bool canCreateRequests(AppUser? user) =>
       user != null && user.isVerified && user.role == UserRole.hospital;
 
+  static bool canManagePartialFulfillment(AppUser? user) =>
+      user != null && user.isVerified && user.role == UserRole.inventory;
+
   static List<String> modulesFor(AppUser? user) {
     if (user == null || !user.isVerified) return const [];
     return switch (user.role) {

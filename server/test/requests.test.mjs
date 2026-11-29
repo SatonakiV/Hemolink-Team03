@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApplication } from '../src/app.mjs';
 import { passwordHash } from '../src/auth.mjs';
+import { sumarDias } from '../src/dates.mjs';
+import { listarSolicitudes, obtenerFichaSolicitud } from '../src/requests.mjs';
 
 const password = 'DemoHemoLink2026!';
 
@@ -120,6 +122,135 @@ test('UT06.1-A: payload válido genera estado pendiente y usa el hospital de la 
   assert.equal(fichaReiniciada.data.item.id, item.id);
   assert.equal(fichaReiniciada.data.item.numero, item.numero);
   assert.equal(fichaReiniciada.data.item.estado, 'pendiente');
+});
+
+test('el alta con una misma clave se confirma una sola vez y se recupera tras reiniciar', async t => {
+  const f = await fixture(t);
+  let token = await f.login();
+  const body = {
+    grupoAbo: 'O', factorRh: 'positivo', cantidad: 2, prioridad: 'urgente',
+    claveConfirmacion: 'confirmacion-solicitud-1',
+  };
+  const crear = (datos = body, sesion = token) =>
+    f.request('/api/requests', { method: 'POST', body: datos, token: sesion });
+
+  const respuestas = await Promise.all([crear(), crear()]);
+  assert.deepEqual(respuestas.map(r => r.status).sort(), [200, 201]);
+  const creada = respuestas.find(r => r.status === 201).data.item;
+  assert.deepEqual(respuestas.find(r => r.status === 200).data.item, creada);
+  assert.equal('claveConfirmacion' in creada, false);
+  assert.equal((await crear({ ...body, cantidad: 3 })).status, 409);
+  assert.equal((await crear({ ...body, claveConfirmacion: 'inválida' })).status, 400);
+
+  await f.restart();
+  token = await f.login();
+  const reintento = await crear();
+  assert.equal(reintento.status, 200);
+  assert.deepEqual(reintento.data.item, creada);
+  const bandeja = await f.request('/api/requests', { token });
+  assert.deepEqual(bandeja.data.items.filter(item => item.numero != null), [creada]);
+  const ficha = await f.request(`/api/requests/${creada.id}`, { token });
+  assert.equal('claveConfirmacion' in ficha.data.item, false);
+
+  const otroHospital = await f.login('hospital2@hemolink.test');
+  const independiente = await crear(body, otroHospital);
+  const nuevoEnvio = await crear({ ...body, claveConfirmacion: 'confirmacion-solicitud-2' });
+  for (const respuesta of [independiente, nuevoEnvio]) {
+    assert.equal(respuesta.status, 201);
+    assert.notEqual(respuesta.data.item.numero, creada.numero);
+  }
+});
+
+test('tras vencer una reserva la bandeja y la ficha muestran el mismo saldo vigente', async t => {
+  const f = await fixture(t);
+  const tokenHospital = await f.login();
+  const tokenInventario = await f.login('inventario@hemolink.test');
+  const alta = await f.request('/api/requests', {
+    method: 'POST',
+    token: tokenHospital,
+    body: { grupoAbo: 'AB', factorRh: 'negativo', cantidad: 1, prioridad: 'normal' },
+  });
+  assert.equal(alta.status, 201);
+  const pedido = alta.data.item;
+  const fechaVencimiento = sumarDias(pedido.fecha, 1);
+  f.store.update(db => {
+    db.records.push(
+      { id: 'don-fefo', module: 'donations', scopeId: 'sede-central' },
+      {
+        id: 'unidad-fefo', module: 'inventory', scopeId: 'sede-central', codigo: 'U-FEFO',
+        donacionId: 'don-fefo', grupoAbo: 'AB', factorRh: 'negativo',
+        estado: 'disponible', fechaVencimiento,
+      },
+    );
+  });
+  const ruta = `/api/requests/${pedido.id}`;
+  const propuesta = await f.request(`${ruta}/reservations`, { token: tokenInventario });
+  const reserva = await f.request(`${ruta}/reservations`, {
+    method: 'POST',
+    token: tokenInventario,
+    body: { version: propuesta.data.propuesta.version },
+  });
+  assert.equal(reserva.status, 200);
+  const antes = await f.request(ruta, { token: tokenHospital });
+  assert.equal(antes.data.item.cantidadReservada, 1);
+  assert.deepEqual(antes.data.item.reservas.map(item => item.codigo), ['U-FEFO']);
+
+  f.advance(24 * 60 * 60 * 1000);
+  for (const cuenta of ['hospital@hemolink.test', 'inventario@hemolink.test']) {
+    const token = await f.login(cuenta);
+    const listado = await f.request('/api/requests', { token });
+    const detalle = await f.request(ruta, { token });
+    assert.equal(listado.status, 200);
+    assert.equal(detalle.status, 200);
+    const bandeja = listado.data.items.find(item => item.id === pedido.id);
+    const { reservas, avisos, despachos, ...solicitud } = detalle.data.item;
+    assert.deepEqual(bandeja, solicitud);
+    assert.equal(bandeja.estado, 'pendiente');
+    assert.equal(bandeja.cantidadReservada, 0);
+    assert.equal(bandeja.pendienteAsignar, 1);
+    assert.deepEqual(reservas, []);
+  }
+  assert.equal(f.store.read().records.find(item => item.id === pedido.id).cantidadReservada, 1);
+});
+
+test('reservas con vencimiento inválido no alteran saldos ni aparecen en la ficha', () => {
+  const pedido = {
+    id: 'pedido-invalido',
+    module: 'requests',
+    scopeId: 'hospital-demo',
+    hospitalId: 'hospital-demo',
+    numero: 1,
+    grupoAbo: 'O',
+    factorRh: 'positivo',
+    prioridad: 'normal',
+    cantidadSolicitada: 2,
+    cantidadDespachada: 0,
+    cantidadReservada: 1,
+    pendienteAsignar: 1,
+    pendienteEntregar: 2,
+    estado: 'parcial',
+    fechaRegistro: '2026-11-21T10:00:00.000Z',
+  };
+  const db = { records: [pedido, {
+    id: 'unidad-fecha-invalida',
+    module: 'inventory',
+    scopeId: 'sede-central',
+    codigo: 'U-FECHA-INVALIDA',
+    grupoAbo: 'O',
+    factorRh: 'positivo',
+    estado: 'reservada',
+    pedidoId: pedido.id,
+    fechaVencimiento: '2026-02-30',
+  }] };
+  const user = { role: 'hospital', hospitalId: 'hospital-demo' };
+
+  const [itemBandeja] = listarSolicitudes(db, user, '2026-11-21');
+  const ficha = obtenerFichaSolicitud(db, user, pedido.id, { hoy: '2026-11-21' });
+  assert.equal(itemBandeja.cantidadReservada, 0);
+  assert.equal(itemBandeja.pendienteAsignar, 2);
+  assert.equal(ficha.cantidadReservada, 0);
+  assert.equal(ficha.pendienteAsignar, 2);
+  assert.deepEqual(ficha.reservas, []);
 });
 
 test('UT06.1-B: cantidad 0, negativa, decimal, ABO/Rh o prioridad inválidos rechazan el alta', async t => {

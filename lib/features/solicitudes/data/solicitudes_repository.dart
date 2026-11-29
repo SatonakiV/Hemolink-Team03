@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../../../core/access/app_user.dart';
+import '../../../core/access/access_policy.dart';
 import '../../../core/access/auth_session.dart';
 import '../../inventario/data/solicitud_inventario.dart';
 import '../../inventario/data/stock_inventario.dart';
@@ -17,10 +17,8 @@ class SolicitudesRepository {
   final http.Client _client;
   final bool _clientePropio;
 
-  bool get _esInventario => sesion.currentUser?.role == UserRole.inventory;
-
   void _verificarInventario() {
-    if (!_esInventario) {
+    if (!AccessPolicy.canManagePartialFulfillment(sesion.currentUser)) {
       throw const AuthException(
         'Solo inventario puede realizar esta operación.',
       );
@@ -72,31 +70,19 @@ class SolicitudesRepository {
   }
 
   /// El servidor devuelve unidades elegibles ordenadas por FEFO.
-  Future<List<UnidadStock>> consultarElegibles(
-    SolicitudInventario pedido,
-  ) async {
+  Future<List<UnidadStock>> consultarElegibles({
+    required String grupoAbo,
+    required String factorRh,
+  }) async {
     _verificarInventario();
 
-    final respuesta = await sesion.loadModuleData(
-      'inventory',
-      queryParameters: {
-        'grupoAbo': pedido.grupoAbo,
-        'factorRh': pedido.factorRh,
-      },
+    final stock = await StockInventario.consultar(
+      sesion,
+      sedeId: '',
+      grupoAbo: grupoAbo,
+      factorRh: factorRh,
     );
-
-    final registros = respuesta['items'];
-
-    if (registros is! List || respuesta['total'] != registros.length) {
-      throw const FormatException('Stock elegible inválido.');
-    }
-
-    return registros
-        .map(
-          (item) =>
-              UnidadStock.fromJson(Map<String, dynamic>.from(item as Map)),
-        )
-        .toList();
+    return stock.unidades;
   }
 
   /// El servidor confirma reservas, saldos y avisos
@@ -129,7 +115,7 @@ class SolicitudesRepository {
           .post(
             Uri.parse(
               '${sesion.baseUrl}/api/requests/'
-              '$pedidoId/partial-fulfillment',
+              '${Uri.encodeComponent(pedidoId)}/partial-fulfillment',
             ),
             headers: {
               'Content-Type': 'application/json',
