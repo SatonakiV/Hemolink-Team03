@@ -6,6 +6,7 @@ import '../data/api_solicitud_repository.dart';
 import '../data/solicitud_repository.dart';
 import '../domain/solicitud.dart';
 import 'atencion_parcial_panel.dart';
+import 'despacho_panel.dart';
 
 typedef SolicitudAccionesBuilder = List<Widget> Function(
   BuildContext context,
@@ -196,6 +197,19 @@ class _SolicitudFichaPageState extends State<SolicitudFichaPage> {
                           setState(() => _fichaActualizada = actualizada);
                         },
                         alCambiarConfirmacion: (enCurso) {
+                          setState(() => _confirmandoAtencion = enCurso);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      DespachoPanel(
+                        key: ValueKey('despacho-${ficha.id}'),
+                        sesion: widget.sesion,
+                        solicitud: ficha,
+                        repositorio: widget.repositorio,
+                        alActualizarFicha: (actualizada) {
+                          setState(() => _fichaActualizada = actualizada);
+                        },
+                        alCambiarEnvio: (enCurso) {
                           setState(() => _confirmandoAtencion = enCurso);
                         },
                       ),
