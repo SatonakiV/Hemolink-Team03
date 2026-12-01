@@ -81,6 +81,12 @@ void main() {
             responsableId: 'inv-1',
             fechaRegistro: DateTime.utc(2026, 11, 21, 15, 0),
           ),
+          const DespachoSolicitud(
+            id: 'desp-2',
+            tipo: 'programado',
+            cantidad: 1,
+            fechaPrevista: '2026-12-01',
+          ),
         ],
       );
 
@@ -106,7 +112,10 @@ void main() {
 
       // Secciones de reservas, avisos y despachos
       expect(find.textContaining('U-101'), findsOneWidget);
+      expect(find.textContaining('Vence: 10-12-2026'), findsOneWidget);
       expect(find.textContaining('Faltante: 3 unidades'), findsOneWidget);
+      expect(find.textContaining('Fecha: 21-11-2026'), findsOneWidget);
+      expect(find.textContaining('Fecha prevista: 01-12-2026'), findsOneWidget);
       expect(find.textContaining('Urgente'), findsWidgets);
       expect(find.textContaining('Pabellón 2'), findsOneWidget);
     },

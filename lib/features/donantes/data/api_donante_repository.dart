@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/fechas.dart';
 import '../domain/donante.dart';
 import '../domain/validador_donante.dart';
 import 'donante_repository.dart';
@@ -45,8 +46,8 @@ class ApiDonanteRepository implements DonanteRepository {
       '${fecha.day.toString().padLeft(2, '0')}';
 
   static DateTime _fechaCivil(String valor) {
-    final fecha = DateTime.parse(valor);
-    if (_fecha(fecha) != valor) {
+    final fecha = leerFechaIso(valor);
+    if (fecha == null) {
       throw const FormatException('Fecha civil inválida.');
     }
     return fecha;

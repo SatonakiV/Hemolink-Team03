@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../core/fechas.dart';
 import '../data/descarte_repository.dart';
 import 'descarte_controller.dart';
-
-String _fecha(DateTime fecha) =>
-    '${fecha.day.toString().padLeft(2, '0')}/'
-    '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
 
 const _estados = {
   'disponible': 'Disponible',
@@ -195,12 +192,12 @@ class _DescartePanelState extends State<DescartePanel> {
       Text(unidad.codigo, style: Theme.of(context).textTheme.titleMedium),
       Text('Estado: ${_estados[unidad.estado] ?? unidad.estado}'),
       Text('Sede: ${unidad.sedeId} · Grupo: ${unidad.grupo}'),
-      Text('Vence el ${_fecha(unidad.vencimiento)}'),
+      Text('Vence el ${formatearFecha(unidad.vencimiento)}'),
       if (unidad.pedidoReservaId != null)
         Text('Reservada para la solicitud ${unidad.pedidoReservaId}'),
       if (unidad.motivoDescarte != null)
         Text(
-          'Descartada el ${_fecha(unidad.fechaDescarte!)}. '
+          'Descartada el ${formatearFecha(unidad.fechaDescarte!.toLocal())}. '
           'Motivo: ${unidad.motivoDescarte}',
         ),
     ],

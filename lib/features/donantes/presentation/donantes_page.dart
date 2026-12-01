@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/access/access_policy.dart';
 import '../../../core/access/auth_session.dart';
+import '../../../core/fechas.dart';
 import '../../aptitud/data/api_evaluacion_repository.dart';
 import '../../aptitud/presentation/evaluacion_aptitud_page.dart';
 import '../data/api_donante_repository.dart';
@@ -16,10 +17,6 @@ export 'donante_formulario_page.dart'
 String _mensaje(Object error) => error is DonanteApiException
     ? error.mensaje
     : 'No se pudo consultar al servidor. Vuelve a intentar.';
-
-String _fecha(DateTime fecha) =>
-    '${fecha.day.toString().padLeft(2, '0')}/'
-    '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
 
 class DonantesPage extends StatefulWidget {
   const DonantesPage({
@@ -454,7 +451,7 @@ class _DonanteFichaPageState extends State<DonanteFichaPage> {
                   final campos = {
                     'RUT': ficha.rut,
                     'Fecha de nacimiento':
-                        _fecha(ficha.fechaNacimiento),
+                        formatearFecha(ficha.fechaNacimiento),
                     'Peso':
                         '${ficha.pesoKg.toStringAsFixed(ficha.pesoKg % 1 == 0 ? 0 : 1)} kg',
                     'Grupo sanguíneo':
@@ -463,12 +460,12 @@ class _DonanteFichaPageState extends State<DonanteFichaPage> {
                     'Identificador': ficha.id,
                     'Registrado por': ficha.usuarioRegistroId,
                     'Fecha de registro':
-                        _fecha(ficha.fechaRegistro.toLocal()),
+                        formatearFecha(ficha.fechaRegistro.toLocal()),
                     if (ficha.usuarioModificacionId != null)
                       'Modificado por':
                           ficha.usuarioModificacionId!,
                     if (ficha.fechaModificacion != null)
-                      'Fecha de modificación': _fecha(
+                      'Fecha de modificación': formatearFecha(
                         ficha.fechaModificacion!.toLocal(),
                       ),
                   };

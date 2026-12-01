@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/access/access_policy.dart';
 import '../../../core/access/auth_session.dart';
+import '../../../core/fechas.dart';
 import '../data/api_solicitud_repository.dart';
 import '../data/solicitud_repository.dart';
 import '../domain/solicitud.dart';
@@ -16,19 +17,11 @@ typedef SolicitudAccionesBuilder = List<Widget> Function(
 String _unidadesTexto(int cantidad) =>
     cantidad == 1 ? '1 unidad' : '$cantidad unidades';
 
-String _fechaTexto(DateTime fecha) {
-  final local = fecha.toLocal();
-  final d = local.day.toString().padLeft(2, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  final y = local.year.toString().padLeft(4, '0');
-  return '$d/$m/$y';
-}
-
 String _fechaHoraTexto(DateTime fecha) {
   final local = fecha.toLocal();
   final h = local.hour.toString().padLeft(2, '0');
   final min = local.minute.toString().padLeft(2, '0');
-  return '${_fechaTexto(local)} $h:$min';
+  return '${formatearFecha(local)} $h:$min';
 }
 
 String _etiquetaEstado(String estado) => switch (estado.toLowerCase()) {
@@ -456,7 +449,7 @@ class _SeccionReservas extends StatelessWidget {
                     'Sede: ${reserva.sedeId}',
                     'Estado: ${reserva.estado}',
                     if (reserva.fechaVencimiento != null)
-                      'Vence: ${_fechaTexto(reserva.fechaVencimiento!)}',
+                      'Vence: ${formatearFecha(reserva.fechaVencimiento!)}',
                   ].join(' · '),
                 ),
               ),
@@ -497,7 +490,8 @@ class _SeccionAvisos extends StatelessWidget {
                 subtitle: Text(
                   [
                     if (aviso.decision != null) 'Decisión: ${aviso.decision}',
-                    if (aviso.fecha != null) 'Fecha: ${aviso.fecha}',
+                    if (leerFechaIso(aviso.fecha) case final fecha?)
+                      'Fecha: ${formatearFecha(fecha)}',
                     if (aviso.usuarioRegistroId != null)
                       'Registrado por: ${aviso.usuarioRegistroId}',
                   ].join(' · '),
@@ -541,8 +535,8 @@ class _SeccionDespachos extends StatelessWidget {
                 subtitle: Text(
                   [
                     if (despacho.sedeId != null) 'Sede: ${despacho.sedeId}',
-                    if (despacho.fechaPrevista != null)
-                      'Fecha prevista: ${despacho.fechaPrevista}',
+                    if (leerFechaIso(despacho.fechaPrevista) case final fecha?)
+                      'Fecha prevista: ${formatearFecha(fecha)}',
                     if (despacho.motivo != null) 'Motivo: ${despacho.motivo}',
                     if (despacho.fechaRegistro != null)
                       'Registrado: ${_fechaHoraTexto(despacho.fechaRegistro!)}',

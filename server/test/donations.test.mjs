@@ -155,17 +155,17 @@ test('UT03.1-C: código de unidad duplicado se rechaza sin confirmación parcial
   });
 });
 
-test('UT03.1-D: cambiar el grupo del donante no altera las unidades anteriores', async () => {
-  await entorno(async ({ api, donar, donante, store }) => {
+test('UT03.1-D: la API impide cambiar el grupo del donante con unidades registradas', async () => {
+  await entorno(async ({ api, donar, donante }) => {
     const { datos } = await donar();
-    // HU04 aún no expone la corrección por API: se simula sobre el registro del donante.
-    store.update(db => {
-      const registro = db.records.find(r => r.id === donante.id);
-      registro.grupoAbo = 'A';
-      registro.factorRh = 'negativo';
+    const intento = await api(`/api/donors/${donante.id}`, {
+      metodo: 'PUT',
+      cuerpo: { ...donante, grupoAbo: 'A', factorRh: 'negativo' },
     });
+    assert.equal(intento.estado, 409);
     const detalle = (await api(`/api/donations/${datos.item.id}`)).datos.item;
-    assert.equal(detalle.donante.grupoAbo, 'A');
+    assert.equal(detalle.donante.grupoAbo, 'O');
+    assert.equal(detalle.donante.factorRh, 'positivo');
     assert.equal(detalle.unidades[0].grupoAbo, 'O');
     assert.equal(detalle.unidades[0].factorRh, 'positivo');
   });
@@ -181,6 +181,37 @@ test('CP03-06: grupo contradictorio y vencimiento manual no se guardan', async (
     const global = await donar({ fechaVencimiento: '2030-01-01' });
     assert.equal(global.estado, 400);
     assert.equal(registros(), antes);
+  });
+});
+
+test('rechaza una donación si el grupo histórico del donante es inválido', async () => {
+  await entorno(async ({ donar, donante, store }) => {
+    store.update(db => {
+      db.records.find(r => r.module === 'donors' && r.id === donante.id).factorRh = 'desconocido';
+    });
+    const antes = store.read();
+    const resultado = await donar();
+    assert.equal(resultado.estado, 409);
+    assert.match(resultado.datos.message, /grupo sanguíneo/);
+    assert.deepEqual(store.read(), antes);
+  });
+});
+
+test('detalle y reintento de donación excluyen unidades de otra sede en JSON histórico', async () => {
+  await entorno(async ({ api, donar, store }) => {
+    const claveConfirmacion = randomUUID();
+    const alta = await donar({ claveConfirmacion });
+    assert.equal(alta.estado, 201);
+    const { item } = alta.datos;
+    store.update(db => db.records.push({
+      ...item.unidades[0], id: 'otra-unidad', codigo: 'OTRA-UNIDAD',
+      scopeId: 'otra-sede', sedeId: 'otra-sede',
+    }));
+    const detalle = await api(`/api/donations/${item.id}`);
+    assert.deepEqual(detalle.datos.item.unidades, item.unidades);
+    const reintento = await donar({ claveConfirmacion });
+    assert.equal(reintento.estado, 200);
+    assert.deepEqual(reintento.datos.item.unidades, item.unidades);
   });
 });
 
@@ -313,8 +344,15 @@ test('UT03.2-E: repetir la misma confirmación devuelve el resultado existente s
     assert.equal(registros(), despues, 'no se creó otra extracción ni unidades');
 
     // Misma clave con otros datos: conflicto, sin cambios.
-    const alterada = await donar({ claveConfirmacion: clave, volumenMl: 300 });
-    assert.equal(alterada.estado, 409);
+    for (const cambios of [
+      { volumenMl: 300 },
+      { sedeId: 'sede-b' },
+      { unidades: [{ codigo: primera.datos.item.unidades[0].codigo, grupoAbo: 'A' }] },
+      { unidades: [{ codigo: primera.datos.item.unidades[0].codigo, factorRh: 'negativo' }] },
+    ]) {
+      const alterada = await donar({ claveConfirmacion: clave, ...cambios });
+      assert.equal(alterada.estado, 409);
+    }
     assert.equal(registros(), despues);
   });
 });

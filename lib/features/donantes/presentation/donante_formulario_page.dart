@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/access/access_policy.dart';
 import '../../../core/access/auth_session.dart';
+import '../../../core/calendario.dart';
+import '../../../core/fechas.dart';
 import '../data/api_donante_repository.dart';
 import '../data/donante_repository.dart';
 import '../domain/donante.dart';
@@ -78,23 +80,6 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
   String get _prefijo => _edicion ? 'edicion' : 'alta';
   String get _titulo => _edicion ? 'Editar donante' : 'Registrar donante';
 
-  static String _fecha(DateTime fecha) =>
-      '${fecha.day.toString().padLeft(2, '0')}/${fecha.month.toString().padLeft(2, '0')}/${fecha.year.toString().padLeft(4, '0')}';
-
-  static DateTime? _leerFecha(String texto) {
-    final partes = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$')
-        .firstMatch(texto.trim());
-    if (partes == null) return null;
-    final dia = int.parse(partes[1]!);
-    final mes = int.parse(partes[2]!);
-    final anio = int.parse(partes[3]!);
-    if (anio < 1) return null;
-    final fecha = DateTime(anio, mes, dia);
-    return fecha.day == dia && fecha.month == mes && fecha.year == anio
-        ? fecha
-        : null;
-  }
-
   @override
   void initState() {
     super.initState();
@@ -103,7 +88,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
       'rut': TextEditingController(text: d?.rut),
       'nombre': TextEditingController(text: d?.nombre),
       'fechaNacimiento': TextEditingController(
-        text: d == null ? '' : _fecha(d.fechaNacimiento),
+        text: d == null ? '' : formatearFecha(d.fechaNacimiento),
       ),
       'pesoKg': TextEditingController(text: d?.pesoKg.toString()),
       'telefono': TextEditingController(text: d?.telefono),
@@ -123,7 +108,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
   Future<void> _seleccionarFecha() async {
     if (_guardando) return;
     final ahora = DateTime.now();
-    final anterior = _leerFecha(_textos['fechaNacimiento']!.text);
+    final anterior = leerFechaVisible(_textos['fechaNacimiento']!.text);
     final fecha = await showDatePicker(
       context: context,
       initialDate: anterior != null && !anterior.isAfter(ahora)
@@ -131,13 +116,14 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
           : DateTime(1990),
       firstDate: DateTime(1),
       lastDate: ahora,
+      calendarDelegate: const CalendarioHemoLink(),
       helpText: 'Fecha de nacimiento',
       cancelText: 'Cancelar',
       confirmText: 'Seleccionar',
     );
     if (!mounted || fecha == null || _guardando) return;
     setState(() {
-      _textos['fechaNacimiento']!.text = _fecha(fecha);
+      _textos['fechaNacimiento']!.text = formatearFecha(fecha);
       _errores.remove('fechaNacimiento');
       _errorGeneral = null;
     });
@@ -166,7 +152,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
       _errorGeneral = null;
     });
     final textoFecha = _textos['fechaNacimiento']!.text;
-    final nacimiento = _leerFecha(textoFecha);
+    final nacimiento = leerFechaVisible(textoFecha);
     DatosDonante datos;
     try {
       datos = const ValidadorDonante().validarDatos(
@@ -177,8 +163,8 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
           pesoKg: double.tryParse(
             _textos['pesoKg']!.text.trim().replaceAll(',', '.'),
           ),
-          grupoAbo: _grupoAbo,
-          factorRh: _factorRh,
+          grupoAbo: widget.donante?.grupoAbo ?? _grupoAbo,
+          factorRh: widget.donante?.factorRh ?? _factorRh,
           telefono: _textos['telefono']!.text,
         ),
       );
@@ -187,7 +173,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
         _errores.addAll(error.errores);
         if (textoFecha.trim().isNotEmpty && nacimiento == null) {
           _errores['fechaNacimiento'] =
-              'Ingresa una fecha válida con formato DD/MM/AAAA.';
+              'Ingresa una fecha válida con formato DD-MM-AAAA.';
         }
       });
       _mostrarErrores();
@@ -282,7 +268,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
         for (final opcion in opciones.entries)
           DropdownMenuItem(value: opcion.key, child: Text(opcion.value)),
       ],
-      onChanged: _guardando
+      onChanged: _guardando || _edicion
           ? null
           : (valor) {
               setState(() {
@@ -321,7 +307,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
                       const SizedBox(height: 8),
                       Text(
                         _edicion
-                            ? 'Actualiza sus antecedentes conservando el historial.'
+                            ? 'El grupo ABO y el factor Rh se fijan al registrar al donante.'
                             : 'Completa todos los campos para registrar al donante.',
                       ),
                       const SizedBox(height: 24),
@@ -366,7 +352,7 @@ class _FormularioDonantePageState extends State<_FormularioDonantePage> {
                                   'fecha-nacimiento',
                                   'Fecha de nacimiento',
                                   tipo: TextInputType.datetime,
-                                  pista: 'DD/MM/AAAA',
+                                  pista: 'DD-MM-AAAA',
                                   sufijo: IconButton(
                                     tooltip: 'Elegir fecha de nacimiento',
                                     onPressed: _guardando

@@ -150,7 +150,7 @@ void main() {
       expect(repo.ids, ['D001']);
       for (final valor in [
         '12345678-5',
-        '10/05/1998',
+        '10-05-1998',
         '70 kg',
         'O positivo',
         '912345678',

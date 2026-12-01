@@ -115,7 +115,7 @@ void main() {
 
       expect(rutField.controller?.text, '12345678-5');
       expect(nombreField.controller?.text, 'María Soto');
-      expect(fechaField.controller?.text, '10/05/1998');
+      expect(fechaField.controller?.text, '10-05-1998');
       expect(pesoField.controller?.text, '68.5');
       expect(telefonoField.controller?.text, '912345678');
       expect(find.text('Guardar cambios'), findsOneWidget);

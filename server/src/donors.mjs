@@ -56,3 +56,19 @@ export function validarDonante(datos, hoy) {
     pesoKg: datos.pesoKg, grupoAbo, factorRh, telefono,
   };
 }
+
+export function validarEdicionDonante(datos, hoy, actual) {
+  const entrada = validarDonante(datos, hoy);
+  const errors = {};
+  if (entrada.grupoAbo !== actual.grupoAbo) {
+    errors.grupoAbo = 'El grupo ABO se fija al registrar al donante.';
+  }
+  if (entrada.factorRh !== actual.factorRh) {
+    errors.factorRh = 'El factor Rh se fija al registrar al donante.';
+  }
+  if (Object.keys(errors).length) {
+    throw new DonanteError(409, 'El grupo sanguíneo del donante es de solo lectura.', errors);
+  }
+  const { grupoAbo, factorRh, ...antecedentes } = entrada;
+  return antecedentes;
+}

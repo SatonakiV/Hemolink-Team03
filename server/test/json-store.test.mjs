@@ -37,15 +37,19 @@ test('sembrar dos veces conserva cuentas, contraseñas y datos sin duplicarlos',
   assert.deepEqual(store.read(), before);
 });
 
-test('la semilla antigua de donantes se completa sin cambiar su identificador ni evaluaciones', t => {
+test('la semilla antigua se completa conservando identificador, grupo y evaluaciones', t => {
   const store = new JsonStore(fixture(t));
   store.update(db => db.records.push(
-    { id: 'demo-donors', module: 'donors', scopeId: 'sede-central', label: 'Donante ficticio de prueba' },
+    { id: 'demo-donors', module: 'donors', scopeId: 'sede-central',
+      label: 'Donante ficticio de prueba', grupoAbo: 'AB', factorRh: 'negativo' },
     { id: 'EV001', module: 'evaluations', donanteId: 'demo-donors' },
   ));
   seedDemoData(store, 'original');
   const before = store.read();
-  assert.equal(before.records.find(item => item.id === 'demo-donors').rut, '11111111-1');
+  const donante = before.records.find(item => item.id === 'demo-donors');
+  assert.equal(donante.rut, '11111111-1');
+  assert.equal(donante.grupoAbo, 'AB');
+  assert.equal(donante.factorRh, 'negativo');
   assert.equal(before.records.find(item => item.id === 'EV001').donanteId, 'demo-donors');
   seedDemoData(store, 'original');
   assert.deepEqual(store.read(), before);

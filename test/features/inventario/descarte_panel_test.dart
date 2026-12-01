@@ -198,7 +198,7 @@ void main() {
     expect(m.recargas, 1, reason: 'el éxito pide recargar el stock');
     expect(find.text('Estado: Descartada'), findsOneWidget);
     expect(
-      find.text('Descartada el 19/11/2026. Motivo: Bolsa dañada'),
+      find.text('Descartada el 19-11-2026. Motivo: Bolsa dañada'),
       findsOneWidget,
     );
     expect(find.byKey(const Key('descarte-confirmar')), findsNothing);
@@ -275,7 +275,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Descartada el 19/11/2026. Motivo: Motivo original'),
+        find.text('Descartada el 19-11-2026. Motivo: Motivo original'),
         findsOneWidget,
       );
     });

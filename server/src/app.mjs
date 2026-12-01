@@ -5,7 +5,7 @@ import { openStore } from './store.mjs';
 import { fechaValida, fechaLocal } from './dates.mjs';
 import { GRUPOS_ABO, FACTORES_RH } from './blood-groups.mjs';
 import { consultarStock } from './inventory.mjs';
-import { DonanteError, normalizarRut, rutValido, validarDonante } from './donors.mjs';
+import { DonanteError, normalizarRut, rutValido, validarDonante, validarEdicionDonante } from './donors.mjs';
 import { DonacionError, validarDonacion, registrarDonacion, detalleDonacion, confirmacionPrevia} from './donations.mjs';
 import { donacionDeSede, registrarMuestra } from './samples.mjs';
 import {DescarteError, validarMotivo, buscarUnidadPorCodigo, descartarUnidad} from './discards.mjs';
@@ -32,14 +32,17 @@ async function readBody(request) {
   if (!request.headers['content-type']?.startsWith('application/json')) {
     throw new ApiError(415, 'Se requiere contenido JSON.');
   }
-  let body = '';
+  const chunks = [];
+  let length = 0;
   for await (const chunk of request) {
-    body += chunk;
-    if (Buffer.byteLength(body) > 8192) {
+    length += chunk.length;
+    if (length > 8192) {
       throw new ApiError(413, 'Solicitud demasiado grande.');
     }
+    chunks.push(chunk);
   }
   try {
+    const body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, length));
     const data = JSON.parse(body);
     if (!data || Array.isArray(data) || typeof data !== 'object') {
       throw new Error('Cuerpo incorrecto');
@@ -278,7 +281,7 @@ export function createApplication({
           if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
             throw new ApiError(404, 'Donante no encontrado.');
           }
-          const datos = validarDonante(await readBody(request), fechaLocal(clock));
+          const cuerpo = await readBody(request);
           let itemActualizado;
           store.update(db => {
             const index = db.records.findIndex(record =>
@@ -287,6 +290,8 @@ export function createApplication({
             if (index === -1) {
               throw new ApiError(404, 'Donante no encontrado.');
             }
+            const actual = db.records[index];
+            const datos = validarEdicionDonante(cuerpo, fechaLocal(clock), actual);
             if (db.records.some(record =>
               record.module === 'donors' &&
               record.id !== id &&
@@ -296,7 +301,6 @@ export function createApplication({
                 rut: 'Ya existe un donante con ese RUT.',
               });
             }
-            const actual = db.records[index];
             itemActualizado = {
               ...actual,
               ...datos,

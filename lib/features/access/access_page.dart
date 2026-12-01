@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../../core/access/access_policy.dart';
 import '../../core/access/app_user.dart';
 import '../../core/access/auth_session.dart';
+import '../../core/fechas.dart';
 import '../donantes/data/crear_repositorio_donantes.dart';
 import '../donantes/data/donante_repository.dart';
 import '../donantes/presentation/donantes_page.dart';
@@ -151,12 +152,13 @@ class _AccessPageState extends State<AccessPage> {
       };
 
       final donante = item['donanteId'];
-      final fecha = item['fechaEvaluacion'];
+      final valorFecha = item['fechaEvaluacion'];
+      final fecha = valorFecha is String ? leerFechaIso(valorFecha) : null;
 
       return [
         resultado,
         if (donante is String && donante.isNotEmpty) 'Donante $donante',
-        if (fecha is String && fecha.isNotEmpty) fecha,
+        if (fecha != null) formatearFecha(fecha),
       ].join(' · ');
     }
 

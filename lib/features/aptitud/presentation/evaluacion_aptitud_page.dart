@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/calendario.dart';
+import '../../../core/fechas.dart';
 import '../domain/evaluacion_aptitud.dart';
 
 /// Interfaz independiente de evaluación de aptitud.
@@ -52,12 +54,6 @@ class _EvaluacionAptitudPageState
     });
   }
 
-  String _formatearFecha(DateTime fecha) {
-    final dia = fecha.day.toString().padLeft(2, '0');
-    final mes = fecha.month.toString().padLeft(2, '0');
-    return '$dia/$mes/${fecha.year}';
-  }
-
   String _nombreResultado(ResultadoAptitud resultado) {
     return switch (resultado) {
       ResultadoAptitud.apto => 'Apto',
@@ -79,6 +75,7 @@ class _EvaluacionAptitudPageState
 
     final seleccionada = await showDatePicker(
       context: context,
+      calendarDelegate: const CalendarioHemoLink(),
       initialDate: fechaInicial,
       firstDate: primeraFecha,
       lastDate: esEvaluacion ? hoy : DateTime(2100),
@@ -183,9 +180,9 @@ class _EvaluacionAptitudPageState
   String _detalleEvaluacion(EvaluacionAptitud evaluacion) {
     return switch (evaluacion.resultado) {
       ResultadoAptitud.apto =>
-        'Vigente hasta: ${evaluacion.fechaFinVigencia == null ? "Sin fecha" : _formatearFecha(evaluacion.fechaFinVigencia!)}',
+        'Vigente hasta: ${evaluacion.fechaFinVigencia == null ? "Sin fecha" : formatearFecha(evaluacion.fechaFinVigencia!)}',
       ResultadoAptitud.diferido =>
-        'Reevaluación desde: ${evaluacion.fechaHabilitacion == null ? "Sin fecha" : _formatearFecha(evaluacion.fechaHabilitacion!)}',
+        'Reevaluación desde: ${evaluacion.fechaHabilitacion == null ? "Sin fecha" : formatearFecha(evaluacion.fechaHabilitacion!)}',
       ResultadoAptitud.rechazado =>
         'Rechazo permanente',
     };
@@ -259,7 +256,7 @@ class _EvaluacionAptitudPageState
                         label: Text(
                           _fechaEvaluacion == null
                               ? 'Seleccionar fecha de evaluación'
-                              : 'Evaluación: ${_formatearFecha(_fechaEvaluacion!)}',
+                              : 'Evaluación: ${formatearFecha(_fechaEvaluacion!)}',
                         ),
                       ),
 
@@ -276,7 +273,7 @@ class _EvaluacionAptitudPageState
                                 ? (_resultado == ResultadoAptitud.apto
                                     ? 'Seleccionar fin de vigencia'
                                     : 'Seleccionar fecha de reevaluación')
-                                : 'Fecha: ${_formatearFecha(_fechaLimite!)}',
+                                : 'Fecha: ${formatearFecha(_fechaLimite!)}',
                           ),
                         ),
                       ],
@@ -350,7 +347,7 @@ class _EvaluacionAptitudPageState
                               _nombreResultado(evaluacion.resultado),
                             ),
                             subtitle: Text(
-                              'Evaluación: ${_formatearFecha(evaluacion.fechaEvaluacion)}\n'
+                              'Evaluación: ${formatearFecha(evaluacion.fechaEvaluacion)}\n'
                               '${_detalleEvaluacion(evaluacion)}',
                             ),
                             isThreeLine: true,

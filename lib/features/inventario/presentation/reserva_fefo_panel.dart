@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/access/auth_session.dart';
+import '../../../core/fechas.dart';
 import '../data/reserva_fefo.dart';
 
 class ReservaFefoPanel extends StatefulWidget {
@@ -151,9 +152,7 @@ class _ReservaFefoPanelState extends State<ReservaFefoPanel> {
               ),
               subtitle: Text(
                 '${unidad.sedeId} · Vence el '
-                '${unidad.vencimiento.day.toString().padLeft(2, '0')}/'
-                '${unidad.vencimiento.month.toString().padLeft(2, '0')}/'
-                '${unidad.vencimiento.year}',
+                '${formatearFecha(unidad.vencimiento)}',
               ),
             ),
         ],

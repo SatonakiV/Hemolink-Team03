@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/access/auth_session.dart';
+import '../../../core/fechas.dart';
 import '../../aptitud/data/crear_repositorio_evaluaciones.dart';
 import '../../aptitud/data/evaluacion_repository.dart';
 import '../../donantes/data/crear_repositorio_donantes.dart';
@@ -13,10 +14,6 @@ import '../data/donacion_repository.dart';
 import '../domain/donacion.dart';
 import 'donacion_detalle_page.dart';
 import 'donacion_formulario_page.dart';
-
-String _fecha(DateTime fecha) =>
-    '${fecha.day.toString().padLeft(2, '0')}/'
-    '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
 
 /// Entrada al módulo Donaciones: listado de la sede, registro y detalle.
 /// Si no se inyectan repositorios, los crea con la sesión activa.
@@ -183,7 +180,7 @@ class _DonacionesPageState extends State<DonacionesPage> {
                       child: ListTile(
                         key: Key('donacion-${item.id}'),
                         title: Text(
-                          'Extracción ${_fecha(item.fechaExtraccion)} · '
+                          'Extracción ${formatearFecha(item.fechaExtraccion)} · '
                           '${item.volumenMl} mL',
                         ),
                         subtitle: Text('Donante: ${item.donanteId}'),

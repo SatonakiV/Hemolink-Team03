@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/access/auth_session.dart';
+import '../../../core/calendario.dart';
+import '../../../core/fechas.dart';
 import '../../aptitud/data/evaluacion_repository.dart';
 import '../../aptitud/domain/evaluacion_aptitud.dart';
 import '../../donantes/data/donante_repository.dart';
@@ -9,10 +11,6 @@ import '../data/donacion_repository.dart';
 import '../domain/registro_donaciones.dart';
 import 'donacion_detalle_page.dart';
 import 'formulario_donacion_controller.dart';
-
-String _fecha(DateTime fecha) =>
-    '${fecha.day.toString().padLeft(2, '0')}/'
-    '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
 
 /// Formulario de registro de una donación (T03.3). La lógica vive en
 /// [FormularioDonacionController]; este widget solo la presenta.
@@ -73,6 +71,7 @@ class _DonacionFormularioPageState extends State<DonacionFormularioPage> {
   Future<void> _elegirFecha() async {
     final elegida = await showDatePicker(
       context: context,
+      calendarDelegate: const CalendarioHemoLink(),
       initialDate: _formulario.fechaExtraccion,
       firstDate: DateTime(2000),
       lastDate: _formulario.hoy,
@@ -169,7 +168,7 @@ class _DonacionFormularioPageState extends State<DonacionFormularioPage> {
           Expanded(
             child: _dato(
               'Fecha de extracción',
-              _fecha(f.fechaExtraccion),
+              formatearFecha(f.fechaExtraccion),
               const Key('donacion-fecha'),
               error: f.errores['fechaExtraccion'],
             ),
@@ -250,7 +249,7 @@ class _DonacionFormularioPageState extends State<DonacionFormularioPage> {
       const SizedBox(height: 16),
       _dato(
         'Vencimiento de cada unidad',
-        _fecha(f.vencimiento),
+        formatearFecha(f.vencimiento),
         const Key('donacion-vencimiento'),
       ),
       const Text(
@@ -315,7 +314,7 @@ class _DonacionFormularioPageState extends State<DonacionFormularioPage> {
     final fin = evaluacion.fechaFinVigencia;
     final vigencia = fin == null
         ? ''
-        : ' del ${_fecha(evaluacion.fechaEvaluacion)} al ${_fecha(fin)}';
+        : ' del ${formatearFecha(evaluacion.fechaEvaluacion)} al ${formatearFecha(fin)}';
     final permite = f.aptoParaExtraccion;
     return Text(
       '$resultado$vigencia. '

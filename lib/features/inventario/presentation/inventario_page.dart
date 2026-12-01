@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/access/auth_session.dart';
+import '../../../core/fechas.dart';
 import '../data/descarte_repository.dart';
 import '../data/stock_inventario.dart';
 import '../../solicitudes/presentation/solicitudes_page.dart';
@@ -269,10 +270,7 @@ class _FilaUnidad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
-    final fecha = unidad.vencimiento;
-    final vencimiento =
-        '${fecha.day.toString().padLeft(2, '0')}/'
-        '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
+    final vencimiento = formatearFecha(unidad.vencimiento);
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
