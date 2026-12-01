@@ -238,7 +238,7 @@ void main() {
       final estadoDonacion = _estadoDonacion(donacion);
       final estadoMuestra = _estadoMuestra(muestra);
 
-      // 5. Corregir también Rh para ejercitar ambos componentes del grupo.
+      // 5. Corregir antecedentes y conservar el grupo sanguíneo.
       final donanteCorregido = await repoDonantes.actualizar(
         donante.id,
         DatosDonante(
@@ -246,16 +246,16 @@ void main() {
           nombre: 'Donante Trazabilidad Corregido',
           fechaNacimiento: DateTime(1996, 6, 20),
           pesoKg: 74,
-          grupoAbo: 'A',
-          factorRh: 'negativo',
+          grupoAbo: donante.grupoAbo,
+          factorRh: donante.factorRh,
           telefono: '988887777',
         ),
       );
 
       expect(donanteCorregido.id, donante.id);
       expect(donanteCorregido.nombre, 'Donante Trazabilidad Corregido');
-      expect(donanteCorregido.grupoAbo, 'A');
-      expect(donanteCorregido.factorRh, 'negativo');
+      expect(donanteCorregido.grupoAbo, donante.grupoAbo);
+      expect(donanteCorregido.factorRh, donante.factorRh);
       expect(donanteCorregido.telefono, '988887777');
       expect(donanteCorregido.pesoKg, 74);
       expect(donanteCorregido.rut, donante.rut);

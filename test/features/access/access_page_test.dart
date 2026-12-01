@@ -116,7 +116,7 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Evaluaciones'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Apto · Donante DON001 · 2026-11-05'), findsOneWidget);
+      expect(find.text('Apto · Donante DON001 · 05-11-2026'), findsOneWidget);
     expect(find.text('Evaluación ficticia de prueba'), findsOneWidget);
   });
 

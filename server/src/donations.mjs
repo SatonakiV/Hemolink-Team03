@@ -1,4 +1,5 @@
 import { fechaValida, sumarDias } from './dates.mjs';
+import { GRUPOS_ABO, FACTORES_RH } from './blood-groups.mjs';
 export const VIDA_UTIL_DIAS = 42;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const CODIGO = /^[A-Za-z0-9_-]{1,32}$/;
@@ -81,17 +82,39 @@ export function validarDonacion(datos, hoy) {
   };
 }
 
-const huella = (d, codigos) => JSON.stringify([d.donanteId, d.evaluacionId, d.fechaExtraccion, d.volumenMl,
-  codigos.map(c => c.toLowerCase()).sort(),]);
+const huella = (donacion, codigos) => JSON.stringify([
+  donacion.donanteId, donacion.evaluacionId, donacion.fechaExtraccion, donacion.volumenMl,
+  codigos.map(codigo => codigo.toLowerCase()).sort(),
+]);
 
-//Si esta clave ya confirmo una donacion de la sede, devuelve esa donacion.
-//Si la clave se uso con otros datos, es un conflicto.
-export function confirmacionPrevia(db, user, datos){
-  const previa= db.records.find(r=>r.module==='donations' && r.scopeId===user.siteId && r.claveConfirmacion===datos.claveConfirmacion);
-  if(!previa) return null;
-  const codigos= db.records.filter(r=>r.module==='inventory' && r.donacionId===previa.id).map(r=>r.codigo);
-  if(huella(previa,codigos) !== huella(datos,datos.unidades.map(u=>u.codigo))){
-    throw new DonacionError(409,'La clave de confirmación ya se usó con otros datos.');
+function unidadesDeDonacion(db, donacion) {
+  return db.records.filter(r => r.module === 'inventory' &&
+    r.scopeId === donacion.scopeId && r.donacionId === donacion.id);
+}
+
+function contradiceGrupo(unidad, referencia) {
+  return (unidad.grupoAbo !== undefined && unidad.grupoAbo !== referencia.grupoAbo) ||
+    (unidad.factorRh !== undefined && unidad.factorRh !== referencia.factorRh);
+}
+
+// Devuelve la donación previa si la confirmación coincide con el registro.
+export function confirmacionPrevia(db, user, datos) {
+  if (datos.sedeId !== undefined && datos.sedeId !== user.siteId) {
+    throw new DonacionError(409, 'La sede indicada no coincide con la de tu cuenta.');
+  }
+  const previa = db.records.find(r => r.module === 'donations' &&
+    r.scopeId === user.siteId && r.claveConfirmacion === datos.claveConfirmacion);
+  if (!previa) return null;
+
+  const guardadas = unidadesDeDonacion(db, previa);
+  const porCodigo = new Map(guardadas
+    .filter(unidad => typeof unidad.codigo === 'string')
+    .map(unidad => [unidad.codigo.toLowerCase(), unidad]));
+  const codigos = datos.unidades.map(unidad => unidad.codigo);
+  if (porCodigo.size !== guardadas.length ||
+      huella(previa, [...porCodigo.keys()]) !== huella(datos, codigos) ||
+      datos.unidades.some(unidad => contradiceGrupo(unidad, porCodigo.get(unidad.codigo.toLowerCase())))) {
+    throw new DonacionError(409, 'La clave de confirmación ya se usó con otros datos.');
   }
   return previa;
 }
@@ -108,11 +131,8 @@ export function aptitudPermiteExtraer(evaluacion, fechaExtraccion) {
 // Persiste donación y unidades como un solo cambio. Debe ejecutarse dentro de store.update: si lanza, nada se escribe.
 export function registrarDonacion(db, user, datos, { id, nuevoIdUnidad, ahora }) {
   const sede = user.siteId;
-  if(confirmacionPrevia(db,user,datos)){
-    throw new DonacionError(409,'La donacion ya fue confirmada.');
-  } 
-  if (datos.sedeId !== undefined && datos.sedeId !== sede) {
-    throw new DonacionError(409, 'La sede indicada no coincide con la de tu cuenta.');
+  if (confirmacionPrevia(db, user, datos)) {
+    throw new DonacionError(409, 'La donación ya fue confirmada.');
   }
 
   const donante = db.records.find(r =>
@@ -132,8 +152,8 @@ export function registrarDonacion(db, user, datos, { id, nuevoIdUnidad, ahora })
   if (!aptitudPermiteExtraer(evaluacion, datos.fechaExtraccion)) {
     throw new DonacionError(409, 'El donante no tiene una evaluación apta para esa fecha.');
   }
-  if (!donante.grupoAbo || !donante.factorRh) {
-    throw new DonacionError(409, 'El donante no tiene su grupo sanguíneo registrado.');
+  if (!GRUPOS_ABO.includes(donante.grupoAbo) || !FACTORES_RH.includes(donante.factorRh)) {
+    throw new DonacionError(409, 'El donante debe tener un grupo sanguíneo registrado y válido.');
   }
 
   const codigosExistentes = new Set(db.records
@@ -143,10 +163,7 @@ export function registrarDonacion(db, user, datos, { id, nuevoIdUnidad, ahora })
     if (codigosExistentes.has(unidad.codigo.toLowerCase())) {
       throw new DonacionError(409, `El código de unidad ${unidad.codigo} ya existe.`);
     }
-    const contradice =
-      (unidad.grupoAbo !== undefined && unidad.grupoAbo !== donante.grupoAbo) ||
-      (unidad.factorRh !== undefined && unidad.factorRh !== donante.factorRh);
-    if (contradice) {
+    if (contradiceGrupo(unidad, donante)) {
       throw new DonacionError(409,
         `El grupo de la unidad ${unidad.codigo} contradice el del donante.`);
     }
@@ -180,13 +197,12 @@ export function detalleDonacion(db, user, id) {
   const donacion = db.records.find(r =>
     r.module === 'donations' && r.scopeId === user.siteId && r.id === id);
   if (!donacion) return null;
-  const buscar = (module, valor) =>
-    db.records.find(r => r.module === module && r.id === valor) ?? null;
+  const buscar = (module, valor) => db.records.find(r =>
+    r.module === module && r.scopeId === donacion.scopeId && r.id === valor) ?? null;
   return {
     ...donacion,
     donante: buscar('donors', donacion.donanteId),
     evaluacion: buscar('evaluations', donacion.evaluacionId),
-    unidades: db.records.filter(r =>
-      r.module === 'inventory' && r.donacionId === donacion.id),
+    unidades: unidadesDeDonacion(db, donacion),
   };
 }

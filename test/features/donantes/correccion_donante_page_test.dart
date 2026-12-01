@@ -66,19 +66,6 @@ Future<void> _escribir(WidgetTester tester, String campo, String valor) async {
   await tester.enterText(entrada, valor);
 }
 
-Future<void> _seleccionar(
-  WidgetTester tester,
-  String campo,
-  String valor,
-) async {
-  final entrada = find.byKey(Key('edicion-$campo'));
-  await tester.ensureVisible(entrada);
-  await tester.tap(entrada);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(valor).last);
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('UT04.6-C/CP04-09: cancelar vuelve a la ficha sin escribir', (
     tester,
@@ -87,8 +74,19 @@ void main() {
     await _abrirEdicion(tester, repo);
     await _escribir(tester, 'nombre', 'Cambio que debe descartarse');
     await _escribir(tester, 'telefono', '988887777');
-    await _seleccionar(tester, 'grupo-abo', 'A');
-    await _seleccionar(tester, 'factor-rh', 'Negativo');
+    for (final campo in ['grupo-abo', 'factor-rh']) {
+      final entrada = find.byKey(Key('edicion-$campo'));
+      await tester.ensureVisible(entrada);
+      await tester.tap(entrada);
+      await tester.pumpAndSettle();
+      final selector = tester.widget<DropdownButton<String>>(
+        find.descendant(
+          of: entrada,
+          matching: find.byType(DropdownButton<String>),
+        ),
+      );
+      expect(selector.onChanged, isNull);
+    }
     await tester.ensureVisible(find.text('Cancelar'));
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
@@ -126,15 +124,13 @@ void main() {
         final borrador = {
           'rut': codigo == 409 ? '11.111.111-1' : '12.345.678-5',
           'nombre': 'Donante Corregido',
-          'fecha-nacimiento': '20/06/1996',
+          'fecha-nacimiento': '20-06-1996',
           'peso': '74,5',
           'telefono': '988887777',
         };
         for (final campo in borrador.entries) {
           await _escribir(tester, campo.key, campo.value);
         }
-        await _seleccionar(tester, 'grupo-abo', 'A');
-        await _seleccionar(tester, 'factor-rh', 'Negativo');
         await tester.ensureVisible(find.text('Guardar cambios'));
         await tester.tap(find.text('Guardar cambios'));
         await tester.pumpAndSettle();
@@ -151,8 +147,8 @@ void main() {
         for (final campo in borrador.entries) {
           expect(_texto(tester, campo.key), campo.value);
         }
-        expect(find.text('A'), findsOneWidget);
-        expect(find.text('Negativo'), findsOneWidget);
+        expect(find.text('O'), findsOneWidget);
+        expect(find.text('Positivo'), findsOneWidget);
 
         if (codigo == 409) {
           expect(
@@ -178,8 +174,8 @@ void main() {
         expect(repo.guardado.telefono, '988887777');
         expect(repo.guardado.pesoKg, 74.5);
         expect(repo.guardado.fechaNacimiento, DateTime(1996, 6, 20));
-        expect(repo.guardado.grupoAbo, 'A');
-        expect(repo.guardado.factorRh, 'negativo');
+        expect(repo.guardado.grupoAbo, donante.grupoAbo);
+        expect(repo.guardado.factorRh, donante.factorRh);
         expect(repo.guardado.rut, donante.rut);
         expect(find.text('Ficha del donante'), findsOneWidget);
         expect(find.text('Donante Corregido'), findsOneWidget);

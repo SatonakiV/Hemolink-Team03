@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 unidades disponibles'), findsOneWidget);
     expect(find.text('O-'), findsOneWidget);
-    expect(find.text('sede-norte\nVence el 25/11/2026'), findsOneWidget);
+    expect(find.text('sede-norte\nVence el 25-11-2026'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('U-NORTE')).dy,
       lessThan(tester.getTopLeft(find.text('U-CENTRAL')).dy),

@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/access/auth_session.dart';
+import '../../../core/fechas.dart';
 import '../../../domain/muestra.dart';
 import '../../muestras/data/api_muestra_repository.dart';
 import '../../muestras/data/muestra_repository.dart';
 import '../domain/donacion.dart';
-
-String _fecha(DateTime fecha) =>
-    '${fecha.day.toString().padLeft(2, '0')}/'
-    '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
 
 /// Detalle de una donación con listado y formulario de registro de muestras.
 class DonacionDetallePage extends StatefulWidget {
@@ -111,6 +108,7 @@ class _DonacionDetallePageState extends State<DonacionDetallePage> {
   }
 
   Widget _buildInfoDonacion(BuildContext context) {
+    final extraccion = widget.donacion.fechaExtraccion;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -124,7 +122,8 @@ class _DonacionDetallePageState extends State<DonacionDetallePage> {
             const SizedBox(height: 12),
             Text('Identificador: ${widget.donacion.id}'),
             Text('Donante ID: ${widget.donacion.donanteId}'),
-            Text('Fecha de extracción: ${_fecha(widget.donacion.fechaExtraccion)}'),
+            Text('Fecha de extracción: ${formatearFecha(extraccion)}'),
+            Text('Semana de extracción: ${formatearSemanaIso(extraccion)}'),
             Text('Volumen: ${widget.donacion.volumenMl} mL'),
           ],
         ),
@@ -150,7 +149,7 @@ class _DonacionDetallePageState extends State<DonacionDetallePage> {
             Text('Sede: ${widget.donacion.sedeId}'),
             Text('Responsable: ${widget.donacion.responsableId}'),
             Text(
-              'Registrada: ${_fecha(widget.donacion.fechaRegistro.toLocal())}',
+              'Registrada: ${formatearFecha(widget.donacion.fechaRegistro.toLocal())}',
             ),
           ],
         ),
@@ -176,7 +175,7 @@ class _DonacionDetallePageState extends State<DonacionDetallePage> {
               child: ListTile(
                 title: Text('Unidad: ${unidad.codigo}'),
                 subtitle: Text('Grupo: ${unidad.grupo} |' 'Donación: ${unidad.donacionId}',),
-                trailing: Text('Vence: ${_fecha(unidad.fechaVencimiento)}'),
+                trailing: Text('Vence: ${formatearFecha(unidad.fechaVencimiento)}'),
               ),
             ),
       ],

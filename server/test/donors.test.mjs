@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { createApplication } from '../src/app.mjs';
 
 const now = Date.parse('2026-11-09T15:00:00Z');
@@ -12,9 +13,9 @@ const donor = {
   grupoAbo: 'O', factorRh: 'positivo', telefono: '912345678',
 };
 
-async function fixture(t) {
+async function fixture(t, extension = 'json') {
   const directory = mkdtempSync(join(tmpdir(), 'hemolink-donors-'));
-  const databasePath = join(directory, 'local.json');
+  const databasePath = join(directory, `local.${extension}`);
   let app;
   let base;
   async function start(seedDemo) {
@@ -27,14 +28,15 @@ async function fixture(t) {
     await new Promise(resolve => app.server.close(resolve));
     rmSync(directory, { recursive: true, force: true });
   });
-  async function request(path, { method = 'GET', body, token } = {}) {
+  async function request(path, { method = 'GET', body, rawBody, token } = {}) {
     const response = await fetch(base + path, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body || rawBody ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: rawBody ?? (body ? JSON.stringify(body) : undefined),
+      ...(rawBody instanceof ReadableStream ? { duplex: 'half' } : {}),
     });
     return { status: response.status, data: await response.json() };
   }
@@ -107,6 +109,53 @@ test('UT01.2-A/C: RUT equivalentes, K y 0 no generan duplicados', async t => {
     assert.equal(result.data.items.length, 1);
     assert.equal(result.data.items[0].id, first.data.item.id);
   }
+});
+
+test('el alta conserva tildes aunque el cuerpo se reciba en fragmentos', async t => {
+  const f = await fixture(t);
+  const nombre = 'María Ñúñez';
+  const bytes = Buffer.from(JSON.stringify({ ...donor, nombre }));
+  const corte = bytes.indexOf(Buffer.from('í')) + 1;
+  const rawBody = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(bytes.subarray(0, corte));
+      await esperar(25);
+      controller.enqueue(bytes.subarray(corte));
+      controller.close();
+    },
+  });
+  const result = await f.api('/api/donors', { method: 'POST', rawBody });
+  assert.equal(result.status, 201);
+  assert.equal(result.data.item.nombre, nombre);
+
+  const invalid = await f.api('/api/donors', {
+    method: 'POST',
+    rawBody: Buffer.concat([bytes.subarray(0, corte), Buffer.from([0xff]), bytes.subarray(corte)]),
+  });
+  assert.equal(invalid.status, 400);
+  assert.match(invalid.data.message, /JSON inválida/);
+
+  const grande = await f.api('/api/donors', {
+    method: 'POST',
+    body: { ...donor, nombre: 'á'.repeat(4096) },
+  });
+  assert.equal(grande.status, 413);
+});
+
+test('SQLite rechaza la edición de ABO y Rh y conserva la ficha al reiniciar', async t => {
+  const f = await fixture(t, 'sqlite');
+  const alta = await f.api('/api/donors', { method: 'POST', body: donor });
+  assert.equal(alta.status, 201);
+  const { item } = alta.data;
+  const ruta = `/api/donors/${item.id}`;
+  const rechazo = await f.api(ruta, {
+    method: 'PUT',
+    body: { ...donor, grupoAbo: 'A', factorRh: 'negativo' },
+  });
+  assert.equal(rechazo.status, 409);
+  assert.deepEqual(Object.keys(rechazo.data.errors), ['grupoAbo', 'factorRh']);
+  await f.restart();
+  assert.deepEqual((await f.api(ruta)).data.item, item);
 });
 
 test('UT01.2-B: campos ausentes, tipos incorrectos y límites se rechazan sin guardar', async t => {
@@ -297,8 +346,8 @@ test('T04.4: PUT /api/donors/:id actualiza datos, conserva id y metadatos, regis
       rut: ' 12345678-5 ', // Mismo RUT sin puntos y con espacios
       nombre: 'Donante Modificado',
       pesoKg: 75,
-      grupoAbo: 'A',
-      factorRh: 'positivo',
+      grupoAbo: ' o ',
+      factorRh: ' POSITIVO ',
       telefono: '999888777',
     },
   });
@@ -307,7 +356,8 @@ test('T04.4: PUT /api/donors/:id actualiza datos, conserva id y metadatos, regis
   assert.equal(actualizado.id, id1);
   assert.equal(actualizado.nombre, 'Donante Modificado');
   assert.equal(actualizado.pesoKg, 75);
-  assert.equal(actualizado.grupoAbo, 'A');
+  assert.equal(actualizado.grupoAbo, 'O');
+  assert.equal(actualizado.factorRh, 'positivo');
   assert.equal(actualizado.usuarioRegistroId, d1.data.item.usuarioRegistroId);
   assert.equal(actualizado.fechaRegistro, d1.data.item.fechaRegistro);
   assert.equal(actualizado.usuarioModificacionId, 'nursing-demo');
@@ -319,7 +369,7 @@ test('T04.4: PUT /api/donors/:id actualiza datos, conserva id y metadatos, regis
   assert.equal(recuperado.status, 200);
   assert.equal(recuperado.data.item.nombre, 'Donante Modificado');
   assert.equal(recuperado.data.item.pesoKg, 75);
-  assert.equal(recuperado.data.item.grupoAbo, 'A');
+  assert.equal(recuperado.data.item.grupoAbo, 'O');
   assert.equal(recuperado.data.item.usuarioModificacionId, 'nursing-demo');
 });
 
@@ -385,17 +435,27 @@ test('UT04.6-A/B/E: corrección y reinicio conservan todo el historial y el inve
   assert.equal(antes.donacion.unidades[0].grupoAbo, 'O');
   assert.equal(antes.donacion.unidades[0].factorRh, 'positivo');
 
+  for (const [campo, valor] of [['grupoAbo', 'A'], ['factorRh', 'negativo']]) {
+    const rechazo = await f.api('/api/donors/' + donorId, {
+      method: 'PUT', body: { ...donor, nombre: 'No debe guardarse', [campo]: valor },
+    });
+    assert.equal(rechazo.status, 409);
+    assert.deepEqual(Object.keys(rechazo.data.errors), [campo]);
+    assert.deepEqual((await f.api('/api/donors/' + donorId)).data.item, original);
+    assert.deepEqual(await consultar(), antes);
+  }
+
   const edicion = await f.api('/api/donors/' + donorId, {
     method: 'PUT', body: {
       ...donor, rut: ' 12345678-5 ', nombre: 'Donante Corregido Trazabilidad',
-      pesoKg: 74, grupoAbo: 'A', factorRh: 'negativo', telefono: '999111222',
+      pesoKg: 74, telefono: '999111222',
     },
   });
   assert.equal(edicion.status, 200);
   assert.deepEqual(edicion.data.item, {
     ...original, nombre: 'Donante Corregido Trazabilidad',
     label: 'Donante Corregido Trazabilidad', pesoKg: 74,
-    grupoAbo: 'A', factorRh: 'negativo', telefono: '999111222',
+    telefono: '999111222',
     usuarioModificacionId: 'nursing-demo', fechaModificacion: new Date(now).toISOString(),
   });
 

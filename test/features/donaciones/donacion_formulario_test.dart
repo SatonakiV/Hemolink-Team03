@@ -290,7 +290,7 @@ void main() {
       final vencimiento = tester.widget<Text>(
         find.byKey(const Key('donacion-vencimiento')),
       );
-      expect(vencimiento.data, '16/12/2026');
+      expect(vencimiento.data, '16-12-2026');
       final sede = tester.widget<Text>(find.byKey(const Key('donacion-sede')));
       expect(sede.data, 'sede-central');
       // Los únicos campos de texto son volumen y código de unidad.
@@ -421,7 +421,7 @@ void main() {
     // La muestra no se presenta como unidad ni al revés.
     expect(find.text('Unidad: M-001'), findsNothing);
     expect(find.text('Muestra: U-001'), findsNothing);
-    expect(find.textContaining('Vence: 15/12/2026'), findsOneWidget);
+    expect(find.textContaining('Vence: 15-12-2026'), findsOneWidget);
   });
 
   group('UT03.3-E: sin sesión o con rol ajeno se rechaza', () {
@@ -509,7 +509,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Extracción 03/11/2026 · 450 mL'), findsOneWidget);
+    expect(find.text('Extracción 03-11-2026 · 450 mL'), findsOneWidget);
     await tocar(tester, find.byKey(const Key('donacion-DON-1')));
     expect(find.text('Detalle de donación DON-1'), findsOneWidget);
     expect(find.text('Evaluación utilizada: EV001'), findsOneWidget);

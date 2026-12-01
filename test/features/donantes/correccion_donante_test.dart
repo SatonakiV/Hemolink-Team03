@@ -215,16 +215,16 @@ void main() {
           fechaRegistro: DateTime(2026, 11, 1, 10),
         );
 
-        // Simulamos edición de grupo a A positivo
+        // Simulamos una corrección de datos de contacto.
         final donanteModificado = Donante(
           id: 'DON-001',
           rut: '12345678-5',
           nombre: 'María Original',
           fechaNacimiento: DateTime(1998, 5, 10),
           pesoKg: 70,
-          grupoAbo: 'A',
+          grupoAbo: 'O',
           factorRh: 'positivo',
-          telefono: '912345678',
+          telefono: '988887777',
           usuarioRegistroId: 'ENF-ORIGINAL',
           fechaRegistro: DateTime(2026, 11, 1, 10),
           usuarioModificacionId: 'ENF-MODIFICADOR',
@@ -233,7 +233,8 @@ void main() {
 
         // La evaluación histórica mantiene su donanteId y sus fechas intactas
         expect(donanteOriginal.id, donanteModificado.id);
-        expect(donanteOriginal.grupoAbo, isNot(donanteModificado.grupoAbo));
+        expect(donanteOriginal.grupoAbo, donanteModificado.grupoAbo);
+        expect(donanteOriginal.factorRh, donanteModificado.factorRh);
         expect(evaluacionHistorica.donanteId, donanteModificado.id);
         expect(evaluacionHistorica.resultado, ResultadoAptitud.apto);
         expect(evaluacionHistorica.responsableId, 'ENF-ORIGINAL');
@@ -363,8 +364,8 @@ void main() {
             nombre: 'Donante Corregido',
             fechaNacimiento: DateTime(1998, 5, 10),
             pesoKg: 74.5,
-            grupoAbo: 'A',
-            factorRh: 'negativo',
+            grupoAbo: creado.grupoAbo,
+            factorRh: creado.factorRh,
             telefono: '988887777',
           ),
         );
@@ -372,8 +373,8 @@ void main() {
         expect(actualizado.id, creado.id);
         expect(actualizado.nombre, 'Donante Corregido');
         expect(actualizado.pesoKg, 74.5);
-        expect(actualizado.grupoAbo, 'A');
-        expect(actualizado.factorRh, 'negativo');
+        expect(actualizado.grupoAbo, creado.grupoAbo);
+        expect(actualizado.factorRh, creado.factorRh);
         expect(actualizado.telefono, '988887777');
         expect(actualizado.usuarioRegistroId, creado.usuarioRegistroId);
         expect(actualizado.usuarioModificacionId, 'nursing-demo');
@@ -399,8 +400,8 @@ void main() {
         expect(persistido, isNotNull);
         expect(persistido!.nombre, 'Donante Corregido');
         expect(persistido.pesoKg, 74.5);
-        expect(persistido.grupoAbo, 'A');
-        expect(persistido.factorRh, 'negativo');
+        expect(persistido.grupoAbo, creado.grupoAbo);
+        expect(persistido.factorRh, creado.factorRh);
         expect(persistido.usuarioModificacionId, 'nursing-demo');
       },
     );

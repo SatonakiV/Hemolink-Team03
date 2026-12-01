@@ -117,6 +117,8 @@ void main() {
     // Secciones con títulos diferenciados
     expect(find.text('Unidades de sangre'), findsOneWidget);
     expect(find.text('Muestras'), findsOneWidget);
+    expect(find.text('Fecha de extracción: 03-11-2026'), findsOneWidget);
+    expect(find.text('Semana de extracción: 2026-W45'), findsOneWidget);
 
     // Listas separadas presentadas
     expect(find.text('Unidad: U-001'), findsOneWidget);

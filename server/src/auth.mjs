@@ -75,7 +75,13 @@ export function seedDemoData(store, password) {
       } else if (module === 'donors') {
         // Completar únicamente la antigua semilla sin antecedentes de T01.1.
         const record = db.records.find(record => record.id === id);
-        if (!record.rut) Object.assign(record, datosDonante);
+        if (!record.rut) {
+          Object.assign(record, {
+            ...datosDonante,
+            grupoAbo: record.grupoAbo ?? datosDonante.grupoAbo,
+            factorRh: record.factorRh ?? datosDonante.factorRh,
+          });
+        }
       }
     }
   });

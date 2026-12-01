@@ -60,7 +60,7 @@ Future<void> seleccionar(
 Future<void> completar(WidgetTester tester) async {
   await escribir(tester, 'rut', '12.345.678-5');
   await escribir(tester, 'nombre', ' María Soto ');
-  await escribir(tester, 'fecha-nacimiento', '10/05/1998');
+  await escribir(tester, 'fecha-nacimiento', '10-05-1998');
   await escribir(tester, 'peso', '70,5');
   await seleccionar(tester, 'grupo-abo', 'O');
   await seleccionar(tester, 'factor-rh', 'Positivo');
@@ -117,7 +117,7 @@ void main() {
             )
             .controller!
             .text,
-        '10/05/1998',
+        '10-05-1998',
       );
       await tester.enterText(
         find.byKey(const Key('edicion-nombre')),
@@ -174,7 +174,7 @@ void main() {
       await completar(tester);
       await escribir(tester, 'rut', '12.345.678-9');
       await escribir(tester, 'peso', '-1');
-      await escribir(tester, 'fecha-nacimiento', '31/02/1998');
+      await escribir(tester, 'fecha-nacimiento', '31-02-1998');
       await guardar(tester);
       await tester.pumpAndSettle();
       expect(repo.enviados, isEmpty);
@@ -185,7 +185,7 @@ void main() {
             .errorText,
         contains('válida'),
       );
-      await escribir(tester, 'fecha-nacimiento', '01/01/2999');
+      await escribir(tester, 'fecha-nacimiento', '01-01-2999');
       await guardar(tester);
       await tester.pumpAndSettle();
       expect(
@@ -261,7 +261,7 @@ void main() {
       for (final (campo, valor) in [
         ('rut', '12.345.678-5'),
         ('nombre', ' María Soto '),
-        ('fecha-nacimiento', '10/05/1998'),
+        ('fecha-nacimiento', '10-05-1998'),
         ('peso', '70,5'),
         ('telefono', '912345678'),
       ]) {

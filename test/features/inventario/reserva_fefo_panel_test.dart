@@ -134,8 +134,8 @@ void main() {
       tester.getTopLeft(find.text('1. U-NORTE')).dy,
       lessThan(tester.getTopLeft(find.text('2. U-SUR')).dy),
     );
-    expect(find.text('sede-norte · Vence el 25/11/2026'), findsOneWidget);
-    expect(find.text('sede-sur · Vence el 27/11/2026'), findsOneWidget);
+    expect(find.text('sede-norte · Vence el 25-11-2026'), findsOneWidget);
+    expect(find.text('sede-sur · Vence el 27-11-2026'), findsOneWidget);
 
     await _tocar(tester, 'Confirmar reserva');
     await _tocar(tester, 'Cancelar');
@@ -152,8 +152,8 @@ void main() {
     expect(find.text('Pendientes por asignar: 0'), findsOneWidget);
     expect(find.text('Pendientes por entregar: 2'), findsOneWidget);
     expect(find.text('Reservas vigentes'), findsOneWidget);
-    expect(find.text('sede-norte · Vence el 25/11/2026'), findsOneWidget);
-    expect(find.text('sede-sur · Vence el 27/11/2026'), findsOneWidget);
+    expect(find.text('sede-norte · Vence el 25-11-2026'), findsOneWidget);
+    expect(find.text('sede-sur · Vence el 27-11-2026'), findsOneWidget);
     expect(find.text('0 unidades disponibles'), findsOneWidget);
     expect(find.text('Confirmar reserva'), findsNothing);
     expect(tester.takeException(), isNull);
